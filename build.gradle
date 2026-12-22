@@ -1,0 +1,44 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.1.38'
+}
+group = 'dev.sablesafe'
+version = '0.1.0'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+dependencies {
+    implementation 'net.neoforged:neoforge:21.1.248'
+    compileOnly fileTree('libs') { include '*.jar' }
+    testImplementation fileTree('libs') { include '*.jar' }
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-proc:none')
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed'; exceptionFormat = 'full' }
+}
+
+// Separate JVM: Mixin caches target metadata process-wide.
+tasks.register('test102', Test) {
+    systemProperty 'photomancy.premade', 'true'
+    def jar102 = file('libs/verification/sable-photomancy-1.0.2.jar')
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath.filter { !it.name.startsWith('sable-photomancy-') } + files(jar102)
+    doFirst { if (!jar102.isFile()) throw new GradleException("Missing ${jar102.name}") }
+}
+
+tasks.register('sourceBundle', Zip) {
+    includeEmptyDirs = false
+    archiveClassifier = 'source'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(projectDir) {
+        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+    }
+}

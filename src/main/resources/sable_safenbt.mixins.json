@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.sablesafe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlueprintFactory", "ContraptionTypes", "PlanCache", "PreviousSanitizer",
+    "EntryCamera", "EntryTools", "EntryCommands", "EntryFilmPrinter", "EntryProjector",
+    "EntryPlacer", "EntryPlacementFeedback", "EntryManuscript", "EntryTable", "EntryWorldStore",
+    "Cannon", "Incremental", "EntryPremade"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
