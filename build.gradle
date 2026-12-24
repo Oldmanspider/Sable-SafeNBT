@@ -29,7 +29,21 @@ tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
 }
+def applicationJar = tasks.named('jar', Jar)
+def sourceBundleTask = tasks.register('sourceBundle', Zip) {
+    includeEmptyDirs = false
+    archiveClassifier = 'source'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(projectDir) {
+        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'gradle.properties', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+    }
+}
 tasks.withType(Test).configureEach {
+    dependsOn applicationJar, sourceBundleTask
+    systemProperty 'sableSafe.expectedVersion', project.version.toString()
+    systemProperty 'sableSafe.projectDir', projectDir.absolutePath
+    systemProperty 'sableSafe.jarFile', applicationJar.flatMap { it.archiveFile }.get().asFile.absolutePath
+    systemProperty 'sableSafe.sourceBundle', sourceBundleTask.flatMap { it.archiveFile }.get().asFile.absolutePath
     useJUnitPlatform()
     testLogging { events 'passed', 'failed'; exceptionFormat = 'full' }
 }
@@ -40,14 +54,16 @@ tasks.register('test102', Test) {
     def jar102 = file('libs/verification/sable-photomancy-1.0.2.jar')
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath.filter { !it.name.startsWith('sable-photomancy-') } + files(jar102)
-    doFirst { if (!jar102.isFile()) throw new GradleException("Missing ${jar102.name}") }
-}
-
-tasks.register('sourceBundle', Zip) {
-    includeEmptyDirs = false
-    archiveClassifier = 'source'
-    destinationDirectory = layout.buildDirectory.dir('distributions')
-    from(projectDir) {
-        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'gradle.properties', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+    doFirst {
+        if (!jar102.isFile()) throw new GradleException("Missing ${jar102.name}")
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        jar102.withInputStream { input ->
+            def buffer = new byte[8192]
+            def read
+            while ((read = input.read(buffer)) > 0) digest.update(buffer, 0, read)
+        }
+        def actual = digest.digest().encodeHex().toString()
+        def expected = '9996b78c15653f35ed78579382bb56cf899c261422923608d3fc2c2d4fc25f97'
+        if (actual != expected) throw new GradleException("Unexpected SHA-256 for ${jar102.name}")
     }
 }

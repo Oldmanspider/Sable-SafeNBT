@@ -1,10 +1,10 @@
-# Sable SafeNBT 0.1.0 · 测试版
+# Sable SafeNBT · 测试版
 
 Minecraft 1.21.1 / NeoForge，针对 Sable Photomancy 1.0.1、1.0.2 与 Create 6.0.10。编译环境 Java 21、NeoForge 21.1.248、Sable 2.0.7。需要上游模组和它们自己的前置；不替换上游 JAR，不新增客户端物品、界面或网络协议。
 
 ## 使用
 
-先在独立测试服备份存档、结束正在打印的任务，再将 `sable-safenbt-0.1.0.jar` 放到服务端 mods 目录并重启。单机需装在运行内置服务器的一端。目标为服务端单装；尚未完成真实联机测试。首次加载世界后，在世界的 `serverconfig/sable_safenbt-server.toml` 中调整：
+先在独立测试服备份存档、结束正在打印的任务，再将构建生成的 `sable-safenbt-<版本号>.jar`（版本号来自 `gradle.properties` 的 `mod_version`）放到服务端 mods 目录并重启。单机需装在运行内置服务器的一端。目标为服务端单装；尚未完成真实联机测试。首次加载世界后，在世界的 `serverconfig/sable_safenbt-server.toml` 中调整：
 
 ```toml
 [entities]
@@ -21,7 +21,7 @@ allowOtherEntities = false
 logPreflightFailures = true
 ```
 
-开启后，未通过预检的异常会连同堆栈写入服务端日志，便于区分上游行为变化与本模组问题。第三方异常的文本可能包含玩家提供的名称或数据，请只在排障时开启，不要直接公开日志。
+开启后，打印前预检中出现的非预期内部异常（不是已识别的策略拒绝）会连同堆栈写入服务端日志，便于区分上游行为变化与本模组问题。保存方向的实体检查目前仍只返回统一提示，不记录堆栈。第三方异常的文本可能包含玩家提供的名称或数据，请只在排障时开启，不要直接公开日志。
 
 打印前检查实际使用的方块和支持的 Contraption 内部方块。没有物品形式时提示“禁止打印：蓝图包含没有物品形式的方块”；动力曲轴例外，报价每个一根传动杆。预检拒绝不会启动新的打印任务，也不对已经运行的任务做撤销或退款。请勿在打印过程中修改策略。
 
@@ -42,7 +42,7 @@ logPreflightFailures = true
 .\gradlew.bat build test102 sourceBundle
 ```
 
-`prepare-libs.ps1` 会按固定 SHA-256 校验四个上游 JAR，以及从 Create、Sable 中解出的 Flywheel、Ponder、Registrate、Sable Companion；已有文件内容不一致时会直接失败。
+`prepare-libs.ps1` 会按固定 SHA-256 校验传入的上游 JAR（传入 `-Photomancy102` 时包括 1.0.2），以及从 Create、Sable 中解出的 Flywheel、Ponder、Registrate、Sable Companion；已有文件内容不一致时会直接失败。省略 `-Photomancy102` 时仍会复核 `libs/verification/` 中已有的 1.0.2 文件。
 
 如果本机禁止运行 PowerShell 脚本，也可手动将 Create 6.0.10、Sable 2.0.7、Photomancy 1.0.1 以及 Create 的 META-INF/jarjar 内的 Flywheel、Ponder、Registrate 和 Sable 的 sable-companion JAR 放进 `libs/`。将 `sable-photomancy-1.0.2.jar` 单独放进 `libs/verification/`。
 

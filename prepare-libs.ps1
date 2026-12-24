@@ -22,13 +22,23 @@ function Stage([string] $source, [string] $name, [string] $sha256) {
 Stage $Create 'create-1.21.1-6.0.10.jar' 'ef87fe5709f1ba1f5b8bb20a2925b5afb4669e178fd6d8bf10c167759eefe37a'
 Stage $Sable 'sable.jar' 'ab8727c58c190263d93c7b2b1f0e2fb0a541a1905ad3b3e999a5c254ee2b7716'
 Stage $Photomancy101 'sable-photomancy-1.0.1.jar' '1d0805f537f27ce3160488331755497417514a3dfb30d5ca3fdca1b000e7e920'
-if ($Photomancy102) { Stage $Photomancy102 'verification/sable-photomancy-1.0.2.jar' '9996b78c15653f35ed78579382bb56cf899c261422923608d3fc2c2d4fc25f97' }
+$photomancy102Name = 'verification/sable-photomancy-1.0.2.jar'
+$photomancy102Hash = '9996b78c15653f35ed78579382bb56cf899c261422923608d3fc2c2d4fc25f97'
+if ($Photomancy102) {
+    Stage $Photomancy102 $photomancy102Name $photomancy102Hash
+} else {
+    $existing102 = Join-Path $libs $photomancy102Name
+    if ((Test-Path -LiteralPath $existing102) -and ((Get-Sha256 $existing102) -ne $photomancy102Hash)) {
+        throw "Existing file differs: $photomancy102Name"
+    }
+}
 $nestedHashes = @{
     'companion.jar' = '873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed'
     'flywheel-neoforge-1.21.1-1.0.6.jar' = '31dda15c205eb596d3b3449ef03f6af7363a6cd35b3da4bfe916b304f9e5337e'
     'ponder-neoforge-1.0.82+mc1.21.1.jar' = '0cf4611ad853042b689ac386184c5bbe02950efcffddb49e5f604e82baddb0dc'
     'Registrate-MC1.21-1.3.0+67.jar' = '510f4041c41739f1d8ea8850ab8364d3e3a5fada8529beed5d9f479e2523db52'
 }
+$verifiedEmbedded = @{}
 foreach ($source in $Create, $Sable) {
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $source).Path)
     try {
@@ -47,6 +57,10 @@ foreach ($source in $Create, $Sable) {
                     throw "Unexpected SHA-256 for embedded JAR: $name"
                 }
             }
+            $verifiedEmbedded[$name] = $true
         }
     } finally { $zip.Dispose() }
+}
+foreach ($name in $nestedHashes.Keys) {
+    if (-not $verifiedEmbedded.ContainsKey($name)) { throw "Required embedded JAR was not found: $name" }
 }
