@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
+import java.util.Optional;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -32,10 +33,15 @@ class CreateLinkCompatTest {
     }
 
     private static CompoundTag position(String slot, BlueprintBlockRef target) {
+        var tag = rawPosition(slot, new BlockPos(900, 80, -400));
+        tag.put(REF, BlueprintRefTags.write(target));
+        return tag;
+    }
+
+    private static CompoundTag rawPosition(String slot, BlockPos pos) {
         var tag = new CompoundTag();
         tag.putString("slot", slot);
-        tag.put("pos", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
-        tag.put(REF, BlueprintRefTags.write(target));
+        tag.put("pos", NbtUtils.writeBlockPos(pos));
         return tag;
     }
 
@@ -115,6 +121,85 @@ class CreateLinkCompatTest {
         assertFalse(restoredConnections.getCompound(0).getCompound("position").contains(REF));
         assertEquals(NbtUtils.writeBlockPos(TARGET), panel.get("PairPos"));
         assertEquals("bottom_left", panel.getString("PairSlot"));
+        assertFalse(panel.contains(REF));
+    }
+
+    @Test void actualCaptureMarkersSurviveSanitizationAndRestore() throws Exception {
+        Assumptions.assumeTrue(mapperAvailable(), "Photomancy 1.0.3 is not on this test runtime");
+        Class<?> mapper = Class.forName(MAPPER);
+        Method capture = mapper.getDeclaredMethod("capture", CompoundTag.class, BlockPos.class, Function.class);
+        Method restore = mapper.getDeclaredMethod("restore", CompoundTag.class, BlockPos.class, String.class, Function.class);
+        capture.setAccessible(true);
+        restore.setAccessible(true);
+
+        BlockPos originalSource = new BlockPos(40, 70, 10);
+        BlockPos originalTarget = originalSource.offset(8, 0, 0);
+        BlockPos outsideBlueprint = originalSource.offset(9, 0, 0);
+
+        var raw = new CompoundTag();
+        raw.put("TargetOffset", NbtUtils.writeBlockPos(originalTarget.subtract(originalSource)));
+        raw.putString("TargetDimension", "minecraft:overworld");
+        raw.putInt("TargetLine", 2);
+        raw.putString("Source", "display config");
+        var gauges = new ListTag();
+        gauges.add(rawPosition("bottom_left", originalTarget));
+        gauges.add(rawPosition("top_right", outsideBlueprint));
+        raw.put("LinkedGauges", gauges);
+
+        var rawPanel = new CompoundTag();
+        var targeting = new ListTag();
+        targeting.add(rawPosition("top_left", originalTarget));
+        targeting.add(rawPosition("top_right", outsideBlueprint));
+        rawPanel.put("Targeting", targeting);
+        var targetedBy = new ListTag();
+        for (BlockPos pos : new BlockPos[]{originalTarget, outsideBlueprint}) {
+            var connection = new CompoundTag();
+            connection.putInt("amount", 3);
+            connection.putInt("arrow_bending", 2);
+            connection.put("position", rawPosition("bottom_right", pos));
+            targetedBy.add(connection);
+        }
+        rawPanel.put("TargetedBy", targetedBy);
+        rawPanel.put("PairPos", NbtUtils.writeBlockPos(originalTarget));
+        rawPanel.putString("PairSlot", "bottom_left");
+        raw.put("top_left", rawPanel);
+
+        Function<BlockPos, Optional<BlueprintBlockRef>> lookup =
+                pos -> pos.equals(originalTarget) ? Optional.of(TARGET_REF) : Optional.empty();
+        capture.invoke(null, raw, originalSource, lookup);
+        assertTrue(raw.contains(REF));
+        assertTrue(raw.getCompound("top_left").contains(REF));
+        assertEquals(BlueprintRefTags.write(TARGET_REF), raw.getList("LinkedGauges", 10).getCompound(0).get(REF));
+        assertFalse(raw.getList("LinkedGauges", 10).getCompound(1).contains(REF));
+
+        var safe = new CompoundTag();
+        safe.putString("Source", "display config");
+        safe.put("TargetOffset", NbtUtils.writeBlockPos(originalTarget.subtract(originalSource)));
+        safe.putInt("TargetLine", 2);
+        var safePanel = new CompoundTag();
+        safePanel.putString("RecipeAddress", "keep");
+        safe.put("top_left", safePanel);
+        CreateLinkTags.merge(raw, safe);
+
+        Function<BlueprintBlockRef, BlockPos> mapping = ref -> ref.equals(TARGET_REF) ? TARGET : null;
+        restore.invoke(null, safe, SOURCE, "minecraft:overworld", mapping);
+
+        assertEquals(NbtUtils.writeBlockPos(new BlockPos(
+                TARGET.getX() - SOURCE.getX(), TARGET.getY() - SOURCE.getY(), TARGET.getZ() - SOURCE.getZ())),
+                safe.get("TargetOffset"));
+        assertEquals("minecraft:overworld", safe.getString("TargetDimension"));
+        var restoredGauges = safe.getList("LinkedGauges", 10);
+        assertEquals(1, restoredGauges.size());
+        assertEquals(NbtUtils.writeBlockPos(TARGET), restoredGauges.getCompound(0).get("pos"));
+        var panel = safe.getCompound("top_left");
+        assertEquals("keep", panel.getString("RecipeAddress"));
+        assertEquals(1, panel.getList("Targeting", 10).size());
+        assertEquals(NbtUtils.writeBlockPos(TARGET), panel.getList("Targeting", 10).getCompound(0).get("pos"));
+        assertEquals(1, panel.getList("TargetedBy", 10).size());
+        assertEquals(NbtUtils.writeBlockPos(TARGET),
+                panel.getList("TargetedBy", 10).getCompound(0).getCompound("position").get("pos"));
+        assertEquals(NbtUtils.writeBlockPos(TARGET), panel.get("PairPos"));
+        assertFalse(safe.contains(REF));
         assertFalse(panel.contains(REF));
     }
 }
