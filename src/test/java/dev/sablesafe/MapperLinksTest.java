@@ -113,7 +113,7 @@ class MapperLinksTest {
         assertEquals("display config", safe.getString("Source"));
         var safeClick = safe.getCompound("components").getCompound("create:click_to_link_data");
         assertEquals(NbtUtils.writeBlockPos(BlockPos.ZERO), safeClick.get("selected_pos"));
-        assertEquals("", safeClick.getString("selected_dim"));
+        assertEquals("minecraft:overworld", safeClick.getString("selected_dim"));
         assertFalse(safe.getCompound("components").contains("unrelated"));
         assertTrue(raw.contains("TargetOffset"));
         assertTrue(raw.contains("TargetDimension", net.minecraft.nbt.Tag.TAG_STRING));
@@ -123,11 +123,21 @@ class MapperLinksTest {
         var raw = new CompoundTag();
         raw.put("TargetOffset", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
         raw.putString("Source", "display config");
+        var rawClick = new CompoundTag();
+        rawClick.put("selected_pos", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
+        rawClick.putString("selected_dim", "minecraft:the_nether");
+        var rawComponents = new CompoundTag();
+        rawComponents.put("create:click_to_link_data", rawClick);
+        raw.put("components", rawComponents);
 
         var safe = new CompoundTag();
         safe.put("TargetOffset", NbtUtils.writeBlockPos(new BlockPos(12, 34, 56)));
         safe.putString("TargetDimension", "minecraft:the_end");
         safe.putString("Source", "display config");
+        var safeComponents = new CompoundTag();
+        safeComponents.put("create:click_to_link_data", rawClick.copy());
+        safeComponents.putString("minecraft:custom_name", "keep other component");
+        safe.put("components", safeComponents);
         safe.put("top_left", new CompoundTag());
 
         links.mergeKnown(CREATE_LINK, a, raw, safe);
@@ -136,6 +146,8 @@ class MapperLinksTest {
         assertFalse(safe.contains("TargetOffset"));
         assertFalse(safe.contains("TargetDimension"));
         assertEquals("display config", safe.getString("Source"));
+        assertFalse(safe.getCompound("components").contains("create:click_to_link_data"));
+        assertEquals("keep other component", safe.getCompound("components").getString("minecraft:custom_name"));
         assertFalse(safe.getCompound("top_left").contains(CREATE_KEY));
     }
 

@@ -245,7 +245,7 @@ class CreateLinkCompatTest {
         safe.putString("TargetDimension", "minecraft:the_nether");
         safe.putString("Source", "display config");
         CreateLinkTags.merge(raw, safe);
-        assertEquals("", safe.getCompound("components").getCompound("create:click_to_link_data").getString("selected_dim"));
+        assertEquals("minecraft:overworld", safe.getCompound("components").getCompound("create:click_to_link_data").getString("selected_dim"));
 
         Function<BlueprintBlockRef, BlockPos> mapping = ref -> null;
         restore.invoke(null, safe, SOURCE, "minecraft:overworld", mapping);

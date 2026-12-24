@@ -31,6 +31,11 @@ final class CreateLinkTags {
         safe.remove("TargetOffset");
         safe.remove("TargetDimension");
         safe.remove("LinkedGauges");
+        if (safe.contains(COMPONENTS, Tag.TAG_COMPOUND)) {
+            CompoundTag components = safe.getCompound(COMPONENTS);
+            components.remove(CLICK_TO_LINK);
+            if (components.isEmpty()) safe.remove(COMPONENTS);
+        }
         for (String name : PANELS) {
             if (!safe.contains(name, Tag.TAG_COMPOUND)) continue;
             CompoundTag panel = safe.getCompound(name);
@@ -46,7 +51,7 @@ final class CreateLinkTags {
                 // Never copy the saved absolute selection; upstream restore replaces both fields.
                 CompoundTag click = new CompoundTag();
                 click.put("selected_pos", NbtUtils.writeBlockPos(BlockPos.ZERO));
-                click.putString("selected_dim", "");
+                click.putString("selected_dim", "minecraft:overworld");
                 CompoundTag components = safe.getCompound(COMPONENTS);
                 components.put(CLICK_TO_LINK, click);
                 safe.put(COMPONENTS, components);
