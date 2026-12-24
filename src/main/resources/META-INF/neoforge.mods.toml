@@ -27,6 +27,6 @@ side="BOTH"
 [[dependencies.sable_safenbt]]
 modId="sable_schematic_api"
 type="required"
-versionRange="[1.0.1,1.0.2]"
+versionRange="[1.0.1,1.0.3]"
 ordering="AFTER"
 side="BOTH"

@@ -37,6 +37,7 @@ class PackagingTest {
             String toml = text(jar, "META-INF/neoforge.mods.toml");
             assertTrue(toml.contains("version=\"" + expectedVersion + "\""), toml);
             assertTrue(toml.contains("versionRange=\"[21.1.248,21.2)\""));
+            assertTrue(toml.contains("versionRange=\"[1.0.1,1.0.3]\""));
             assertFalse(toml.contains("${version}"));
             assertArrayEquals(license, entry(jar, "META-INF/LICENSE"));
         }

@@ -31,7 +31,7 @@ public final class Costs {
     private Costs() {}
 
     public static void register() {
-        // Photomancy's Create rule has priority 500. Override only powered shafts.
+        // Override powered shafts even when Create's rule is the upstream fallback (1.0.3).
         BlueprintBlockCostRules.register(AllBlocks.POWERED_SHAFT.get(), 600, Rule.SHAFT);
         // Give dedicated integrations (and ordinary priority-zero registrations) first refusal.
         BlueprintBlockCostRules.register(Rule.SPECIAL.id(), -100, Costs::matches, Rule.SPECIAL,

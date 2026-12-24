@@ -53,22 +53,26 @@ tasks.withType(Test).configureEach {
     testLogging { events 'passed', 'failed'; exceptionFormat = 'full' }
 }
 
-// Separate JVM: Mixin caches target metadata process-wide.
-tasks.register('test102', Test) {
-    systemProperty 'photomancy.premade', 'true'
-    def jar102 = file('libs/verification/sable-photomancy-1.0.2.jar')
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath.filter { !it.name.startsWith('sable-photomancy-') } + files(jar102)
-    doFirst {
-        if (!jar102.isFile()) throw new GradleException("Missing ${jar102.name}")
-        def digest = java.security.MessageDigest.getInstance('SHA-256')
-        jar102.withInputStream { input ->
-            def buffer = new byte[8192]
-            def read
-            while ((read = input.read(buffer)) > 0) digest.update(buffer, 0, read)
+// Separate JVMs: Mixin caches target metadata process-wide.
+[
+    test102: [jar: 'libs/verification/sable-photomancy-1.0.2.jar', sha256: '9996b78c15653f35ed78579382bb56cf899c261422923608d3fc2c2d4fc25f97'],
+    test103: [jar: 'libs/verification/sable-photomancy-1.0.3.jar', sha256: '962d515684dfaefb94890cd771d64739eaa39105631628b3403062b2bfccdf13'],
+].each { taskName, variant ->
+    tasks.register(taskName, Test) {
+        systemProperty 'photomancy.premade', 'true'
+        def variantJar = file(variant.jar)
+        testClassesDirs = sourceSets.test.output.classesDirs
+        classpath = sourceSets.test.runtimeClasspath.filter { !it.name.startsWith('sable-photomancy-') } + files(variantJar)
+        doFirst {
+            if (!variantJar.isFile()) throw new GradleException("Missing ${variantJar.name}")
+            def digest = java.security.MessageDigest.getInstance('SHA-256')
+            variantJar.withInputStream { input ->
+                def buffer = new byte[8192]
+                def read
+                while ((read = input.read(buffer)) > 0) digest.update(buffer, 0, read)
+            }
+            def actual = digest.digest().encodeHex().toString()
+            if (actual != variant.sha256) throw new GradleException("Unexpected SHA-256 for ${variantJar.name}")
         }
-        def actual = digest.digest().encodeHex().toString()
-        def expected = '9996b78c15653f35ed78579382bb56cf899c261422923608d3fc2c2d4fc25f97'
-        if (actual != expected) throw new GradleException("Unexpected SHA-256 for ${jar102.name}")
     }
 }
