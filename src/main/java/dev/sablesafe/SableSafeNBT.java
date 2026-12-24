@@ -19,7 +19,16 @@ public final class SableSafeNBT {
     private static final ModConfigSpec.BooleanValue OTHER = BUILDER
             .comment("允许保存和打印其他实体。它们不受 Create 方块实体 SafeNBT 保护。")
             .define("allowOtherEntities", false);
-    private static final ModConfigSpec CONFIG = BUILDER.pop().build();
+    private static final ModConfigSpec CONFIG;
+    private static final ModConfigSpec.BooleanValue DIAGNOSTIC_LOG;
+
+    static {
+        BUILDER.pop();
+        DIAGNOSTIC_LOG = BUILDER.push("diagnostics")
+                .comment("在服务端日志中记录预检异常的堆栈。异常文本来自第三方实现，可能包含玩家输入，仅在排障时开启。")
+                .define("logPreflightFailures", false);
+        CONFIG = BUILDER.pop().build();
+    }
 
     public SableSafeNBT(IEventBus bus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, CONFIG);
@@ -37,5 +46,9 @@ public final class SableSafeNBT {
 
     static int flags() {
         return (DYNAMIC.get() ? Rules.DYNAMIC : 0) | (OTHER.get() ? Rules.OTHER : 0);
+    }
+
+    static boolean diagnosticLogging() {
+        return DIAGNOSTIC_LOG.get();
     }
 }

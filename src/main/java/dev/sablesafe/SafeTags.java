@@ -19,12 +19,17 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** A scoped adapter: the upstream context doesn't carry a level. Keep the previous fallback alive. */
 final class SafeTags implements BlueprintNbtSanitizer {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("sable_safenbt", "create");
     private static final ThreadLocal<Scope> ACTIVE = new ThreadLocal<>();
+    private static final Map<BlockEntityType<?>, String> TYPE_IDS = new ConcurrentHashMap<>();
     private final BlueprintNbtSanitizer previous;
     private SafeTags(BlueprintNbtSanitizer previous) { this.previous = previous; }
     static void install() {
@@ -88,7 +93,7 @@ final class SafeTags implements BlueprintNbtSanitizer {
         BlockEntity detached = factory.newBlockEntity(BlockPos.ZERO, state);
         if (detached == null || !detached.getType().isValid(state)) throw Guard.invalid();
         var type = detached.getType();
-        String id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type).toString();
+        String id = TYPE_IDS.computeIfAbsent(type, t -> BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(t).toString());
         if (input.contains("id") && !id.equals(input.getString("id"))) throw Guard.invalid();
         var blockMapper = SableBlueprintMapperRegistry.get(state);
         var typeMapper = SableBlueprintMapperRegistry.get(type);

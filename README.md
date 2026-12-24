@@ -14,6 +14,15 @@ allowOtherEntities = false
 
 两项独立控制保存和打印，遇到禁用类别整张拒绝，不删掉实体继续打印。动态结构按 Photomancy 的 Create Contraption 类型判定，普通 Sable 船体不属于这一类。保存只检查实际导出的实体，沿用原版 Mapper 对临时实体的排除。其他实体开关不是实体 NBT 净化器；建议两项保持关闭。
 
+排查预检失败时，可在同一配置文件中临时开启诊断日志（默认关闭）：
+
+```toml
+[diagnostics]
+logPreflightFailures = true
+```
+
+开启后，未通过预检的异常会连同堆栈写入服务端日志，便于区分上游行为变化与本模组问题。第三方异常的文本可能包含玩家提供的名称或数据，请只在排障时开启，不要直接公开日志。
+
 打印前检查实际使用的方块和支持的 Contraption 内部方块。没有物品形式时提示“禁止打印：蓝图包含没有物品形式的方块”；动力曲轴例外，报价每个一根传动杆。预检拒绝不会启动新的打印任务，也不对已经运行的任务做撤销或退款。请勿在打印过程中修改策略。
 
 ## 处理范围
@@ -33,8 +42,12 @@ allowOtherEntities = false
 .\gradlew.bat build test102 sourceBundle
 ```
 
+`prepare-libs.ps1` 会按固定 SHA-256 校验四个上游 JAR，以及从 Create、Sable 中解出的 Flywheel、Ponder、Registrate、Sable Companion；已有文件内容不一致时会直接失败。
+
 如果本机禁止运行 PowerShell 脚本，也可手动将 Create 6.0.10、Sable 2.0.7、Photomancy 1.0.1 以及 Create 的 META-INF/jarjar 内的 Flywheel、Ponder、Registrate 和 Sable 的 sable-companion JAR 放进 `libs/`。将 `sable-photomancy-1.0.2.jar` 单独放进 `libs/verification/`。
 
 `test` 使用 1.0.1；`test102` 使用独立 JVM 和 1.0.2。测试包括开关、消息、缓存键、Mapper 引用与字段删除；通过真实 Mixin 和 MixinExtras 在离线环境变换上游发行类，再做 ASM 验证。测试宿主只在 test 源集，不随模组发布。并未启动游戏或实测其他模组同时注入的情况。
+
+Windows 下如果仓库位于含中文的路径，而 Gradle 9.2.1 的测试进程提示找不到测试类，可临时用 `subst S: <项目路径>` 映射一个纯 ASCII 盘符，再从 `S:\` 运行同一 Gradle 命令；测试完成后用 `subst S: /D` 取消映射。
 
 实机验收：空船、带库存容器、带配置的 Create 设备、双向弹簧、单独/混合实体、无物品形式方块、动力曲轴数量、CBC 不同引信及缺料、标签重载、旧蓝图、两种打印机和投影仪。分别核对提示、材料列表、实际扣费、放置结果；对千/万/十万方块蓝图分别测首次报价和后续 tick 时间。

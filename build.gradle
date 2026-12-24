@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.gradle.userdev' version '7.1.38'
 }
 group = 'dev.sablesafe'
-version = '0.1.0'
+version = providers.gradleProperty('mod_version').get()
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 dependencies {
     implementation 'net.neoforged:neoforge:21.1.248'
@@ -15,6 +15,15 @@ dependencies {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs.add('-proc:none')
+}
+tasks.named('processResources', ProcessResources).configure {
+    inputs.property 'version', project.version
+    from('LICENSE') {
+        into 'META-INF'
+    }
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(version: project.version)
+    }
 }
 tasks.withType(AbstractArchiveTask).configureEach {
     preserveFileTimestamps = false
@@ -39,6 +48,6 @@ tasks.register('sourceBundle', Zip) {
     archiveClassifier = 'source'
     destinationDirectory = layout.buildDirectory.dir('distributions')
     from(projectDir) {
-        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'gradle.properties', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
     }
 }
