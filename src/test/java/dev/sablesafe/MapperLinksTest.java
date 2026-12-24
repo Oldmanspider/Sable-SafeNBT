@@ -89,7 +89,13 @@ class MapperLinksTest {
         raw.putString("TargetDimension", "minecraft:the_nether");
         raw.putInt("TargetLine", 2);
         raw.putString("Source", "display config");
-        raw.putInt("components", 7);
+        var rawClick = new CompoundTag();
+        rawClick.put("selected_pos", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
+        rawClick.putString("selected_dim", "minecraft:the_nether");
+        var rawComponents = new CompoundTag();
+        rawComponents.put("create:click_to_link_data", rawClick);
+        rawComponents.putString("unrelated", "not copied");
+        raw.put("components", rawComponents);
 
         var safe = new CompoundTag();
         safe.put(CREATE_KEY, BlueprintRefTags.write(a));
@@ -105,6 +111,10 @@ class MapperLinksTest {
         assertEquals("", safe.getString("TargetDimension"));
         assertEquals(2, safe.getInt("TargetLine"));
         assertEquals("display config", safe.getString("Source"));
+        var safeClick = safe.getCompound("components").getCompound("create:click_to_link_data");
+        assertEquals(NbtUtils.writeBlockPos(BlockPos.ZERO), safeClick.get("selected_pos"));
+        assertEquals("", safeClick.getString("selected_dim"));
+        assertFalse(safe.getCompound("components").contains("unrelated"));
         assertTrue(raw.contains("TargetOffset"));
         assertTrue(raw.contains("TargetDimension", net.minecraft.nbt.Tag.TAG_STRING));
     }

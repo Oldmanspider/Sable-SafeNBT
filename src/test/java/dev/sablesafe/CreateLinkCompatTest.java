@@ -57,6 +57,12 @@ class CreateLinkCompatTest {
         raw.putString("TargetDimension", "minecraft:the_nether");
         raw.putInt("TargetLine", 2);
         raw.putString("Source", "display config");
+        var rawClick = new CompoundTag();
+        rawClick.put("selected_pos", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
+        rawClick.putString("selected_dim", "minecraft:the_nether");
+        var rawComponents = new CompoundTag();
+        rawComponents.put("create:click_to_link_data", rawClick);
+        raw.put("components", rawComponents);
         var rawGauges = new ListTag();
         rawGauges.add(position("bottom_left", TARGET_REF));
         rawGauges.add(position("top_right", UNMAPPED_REF));
@@ -101,6 +107,9 @@ class CreateLinkCompatTest {
         assertEquals("minecraft:overworld", safe.getString("TargetDimension"));
         assertEquals(2, safe.getInt("TargetLine"));
         assertEquals("display config", safe.getString("Source"));
+        var restoredClick = safe.getCompound("components").getCompound("create:click_to_link_data");
+        assertEquals(NbtUtils.writeBlockPos(TARGET), restoredClick.get("selected_pos"));
+        assertEquals("minecraft:overworld", restoredClick.getString("selected_dim"));
 
         var gauges = safe.getList("LinkedGauges", 10);
         assertEquals(1, gauges.size());
@@ -141,6 +150,12 @@ class CreateLinkCompatTest {
         raw.putString("TargetDimension", "minecraft:overworld");
         raw.putInt("TargetLine", 2);
         raw.putString("Source", "display config");
+        var rawClick = new CompoundTag();
+        rawClick.put("selected_pos", NbtUtils.writeBlockPos(originalTarget));
+        rawClick.putString("selected_dim", "minecraft:overworld");
+        var rawComponents = new CompoundTag();
+        rawComponents.put("create:click_to_link_data", rawClick);
+        raw.put("components", rawComponents);
         var gauges = new ListTag();
         gauges.add(rawPosition("bottom_left", originalTarget));
         gauges.add(rawPosition("top_right", outsideBlueprint));
@@ -176,6 +191,7 @@ class CreateLinkCompatTest {
         safe.putString("Source", "display config");
         safe.put("TargetOffset", NbtUtils.writeBlockPos(originalTarget.subtract(originalSource)));
         safe.putInt("TargetLine", 2);
+        safe.put("components", rawComponents.copy());
         var safePanel = new CompoundTag();
         safePanel.putString("RecipeAddress", "keep");
         safe.put("top_left", safePanel);
@@ -188,6 +204,9 @@ class CreateLinkCompatTest {
                 TARGET.getX() - SOURCE.getX(), TARGET.getY() - SOURCE.getY(), TARGET.getZ() - SOURCE.getZ())),
                 safe.get("TargetOffset"));
         assertEquals("minecraft:overworld", safe.getString("TargetDimension"));
+        var restoredClick = safe.getCompound("components").getCompound("create:click_to_link_data");
+        assertEquals(NbtUtils.writeBlockPos(TARGET), restoredClick.get("selected_pos"));
+        assertEquals("minecraft:overworld", restoredClick.getString("selected_dim"));
         var restoredGauges = safe.getList("LinkedGauges", 10);
         assertEquals(1, restoredGauges.size());
         assertEquals(NbtUtils.writeBlockPos(TARGET), restoredGauges.getCompound(0).get("pos"));
@@ -201,5 +220,40 @@ class CreateLinkCompatTest {
         assertEquals(NbtUtils.writeBlockPos(TARGET), panel.get("PairPos"));
         assertFalse(safe.contains(REF));
         assertFalse(panel.contains(REF));
+    }
+
+    @Test void actualRestoreDisconnectsUnmappedClickComponent() throws Exception {
+        Assumptions.assumeTrue(mapperAvailable(), "Photomancy 1.0.3 is not on this test runtime");
+        Class<?> mapper = Class.forName(MAPPER);
+        Method restore = mapper.getDeclaredMethod("restore", CompoundTag.class, BlockPos.class, String.class, Function.class);
+        restore.setAccessible(true);
+
+        var raw = new CompoundTag();
+        raw.put(REF, BlueprintRefTags.write(UNMAPPED_REF));
+        raw.put("TargetOffset", NbtUtils.writeBlockPos(new BlockPos(900, 80, -400)));
+        raw.putString("TargetDimension", "minecraft:the_nether");
+        var click = new CompoundTag();
+        click.put("selected_pos", NbtUtils.writeBlockPos(new BlockPos(901, 81, -401)));
+        click.putString("selected_dim", "minecraft:the_nether");
+        var components = new CompoundTag();
+        components.put("create:click_to_link_data", click);
+        raw.put("components", components);
+        raw.putString("Source", "display config");
+
+        var safe = new CompoundTag();
+        safe.put("TargetOffset", NbtUtils.writeBlockPos(new BlockPos(12, 34, 56)));
+        safe.putString("TargetDimension", "minecraft:the_nether");
+        safe.putString("Source", "display config");
+        CreateLinkTags.merge(raw, safe);
+        assertEquals("", safe.getCompound("components").getCompound("create:click_to_link_data").getString("selected_dim"));
+
+        Function<BlueprintBlockRef, BlockPos> mapping = ref -> null;
+        restore.invoke(null, safe, SOURCE, "minecraft:overworld", mapping);
+
+        assertFalse(safe.contains(REF));
+        assertFalse(safe.contains("TargetDimension"));
+        assertEquals(NbtUtils.writeBlockPos(BlockPos.ZERO), safe.get("TargetOffset"));
+        assertFalse(safe.getCompound("components").contains("create:click_to_link_data"));
+        assertEquals("display config", safe.getString("Source"));
     }
 }

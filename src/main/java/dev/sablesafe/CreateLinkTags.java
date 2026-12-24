@@ -17,6 +17,8 @@ import java.util.List;
 final class CreateLinkTags {
     private static final String REF = "sable_schematic_api:link_target";
     private static final String POSITION = "position";
+    private static final String COMPONENTS = "components";
+    private static final String CLICK_TO_LINK = "create:click_to_link_data";
     private static final List<String> PANELS = List.of("top_left", "top_right", "bottom_left", "bottom_right");
     private static final List<String> CONNECTIONS = List.of("TargetedBy", "TargetedByLinks", "TargetedByExtra");
     private static final List<String> TOPOLOGY = List.of(
@@ -39,6 +41,16 @@ final class CreateLinkTags {
             safe.put(REF, canonical(raw));
             // Keep the marker so the mapper rewrites TargetDimension to the placed dimension.
             if (raw.contains("TargetDimension")) safe.putString("TargetDimension", "");
+            if (raw.contains(COMPONENTS, Tag.TAG_COMPOUND)
+                    && raw.getCompound(COMPONENTS).contains(CLICK_TO_LINK, Tag.TAG_COMPOUND)) {
+                // Never copy the saved absolute selection; upstream restore replaces both fields.
+                CompoundTag click = new CompoundTag();
+                click.put("selected_pos", NbtUtils.writeBlockPos(BlockPos.ZERO));
+                click.putString("selected_dim", "");
+                CompoundTag components = safe.getCompound(COMPONENTS);
+                components.put(CLICK_TO_LINK, click);
+                safe.put(COMPONENTS, components);
+            }
         }
         ListTag gauges = positions(raw, "LinkedGauges");
         if (!gauges.isEmpty()) safe.put("LinkedGauges", gauges);
