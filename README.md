@@ -44,6 +44,8 @@ logPreflightFailures = true
 
 `prepare-libs.ps1` 会按固定 SHA-256 校验传入的上游 JAR（传入 `-Photomancy102` 时包括 1.0.2），以及从 Create、Sable 中解出的 Flywheel、Ponder、Registrate、Sable Companion；已有文件内容不一致时会直接失败。省略 `-Photomancy102` 时仍会复核 `libs/verification/` 中已有的 1.0.2 文件。
 
+使用 `-Pmod_version=<版本号>` 覆盖版本时，模组元数据、产物文件名和源码包内的 `gradle.properties` 都会使用生效版本。
+
 如果本机禁止运行 PowerShell 脚本，也可手动将 Create 6.0.10、Sable 2.0.7、Photomancy 1.0.1 以及 Create 的 META-INF/jarjar 内的 Flywheel、Ponder、Registrate 和 Sable 的 sable-companion JAR 放进 `libs/`。将 `sable-photomancy-1.0.2.jar` 单独放进 `libs/verification/`。
 
 `test` 使用 1.0.1；`test102` 使用独立 JVM 和 1.0.2。测试包括开关、消息、缓存键、Mapper 引用与字段删除；通过真实 Mixin 和 MixinExtras 在离线环境变换上游发行类，再做 ASM 验证。测试宿主只在 test 源集，不随模组发布。并未启动游戏或实测其他模组同时注入的情况。

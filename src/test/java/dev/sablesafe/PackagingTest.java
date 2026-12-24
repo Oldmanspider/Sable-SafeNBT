@@ -2,11 +2,13 @@ package dev.sablesafe;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -41,7 +43,11 @@ class PackagingTest {
 
         try (var source = new ZipFile(System.getProperty("sableSafe.sourceBundle"))) {
             assertArrayEquals(license, entry(source, "LICENSE"));
-            assertNotNull(source.getEntry("gradle.properties"));
+            var properties = new Properties();
+            try (var in = new ByteArrayInputStream(entry(source, "gradle.properties"))) {
+                properties.load(in);
+            }
+            assertEquals(expectedVersion, properties.getProperty("mod_version"));
             assertNotNull(source.getEntry("prepare-libs.ps1"));
             assertNotNull(source.getEntry("src/test/java/dev/sablesafe/PackagingTest.java"));
         }

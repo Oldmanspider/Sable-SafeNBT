@@ -4,6 +4,7 @@ plugins {
 }
 group = 'dev.sablesafe'
 version = providers.gradleProperty('mod_version').get()
+def effectiveVersion = project.version.toString()
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 dependencies {
     implementation 'net.neoforged:neoforge:21.1.248'
@@ -17,12 +18,12 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs.add('-proc:none')
 }
 tasks.named('processResources', ProcessResources).configure {
-    inputs.property 'version', project.version
+    inputs.property 'version', effectiveVersion
     from('LICENSE') {
         into 'META-INF'
     }
     filesMatching('META-INF/neoforge.mods.toml') {
-        expand(version: project.version)
+        expand(version: effectiveVersion)
     }
 }
 tasks.withType(AbstractArchiveTask).configureEach {
@@ -35,12 +36,16 @@ def sourceBundleTask = tasks.register('sourceBundle', Zip) {
     archiveClassifier = 'source'
     destinationDirectory = layout.buildDirectory.dir('distributions')
     from(projectDir) {
-        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'gradle.properties', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+        include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'build.gradle', 'README.md', 'LICENSE', 'prepare-libs.ps1'
+    }
+    from('gradle.properties') {
+        filter { line -> line.startsWith('mod_version=') ? "mod_version=${effectiveVersion}" : line }
     }
 }
 tasks.withType(Test).configureEach {
     dependsOn applicationJar, sourceBundleTask
-    systemProperty 'sableSafe.expectedVersion', project.version.toString()
+    inputs.files(applicationJar.flatMap { it.archiveFile }, sourceBundleTask.flatMap { it.archiveFile })
+    systemProperty 'sableSafe.expectedVersion', effectiveVersion
     systemProperty 'sableSafe.projectDir', projectDir.absolutePath
     systemProperty 'sableSafe.jarFile', applicationJar.flatMap { it.archiveFile }.get().asFile.absolutePath
     systemProperty 'sableSafe.sourceBundle', sourceBundleTask.flatMap { it.archiveFile }.get().asFile.absolutePath

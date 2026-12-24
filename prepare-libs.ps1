@@ -51,10 +51,12 @@ foreach ($source in $Create, $Sable) {
             if (Test-Path -LiteralPath $target) {
                 if ((Get-Sha256 $target) -ne $expected) { throw "Existing embedded JAR differs: $name" }
             } else {
-                [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
-                if ((Get-Sha256 $target) -ne $expected) {
-                    Remove-Item -LiteralPath $target
-                    throw "Unexpected SHA-256 for embedded JAR: $name"
+                try {
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target)
+                    if ((Get-Sha256 $target) -ne $expected) { throw "Unexpected SHA-256 for embedded JAR: $name" }
+                } catch {
+                    if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -ErrorAction SilentlyContinue }
+                    throw
                 }
             }
             $verifiedEmbedded[$name] = $true
