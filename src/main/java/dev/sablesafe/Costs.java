@@ -31,7 +31,7 @@ public final class Costs {
     private Costs() {}
 
     public static void register() {
-        // Photomancy's Create rule has priority 500. Override only powered shafts.
+        // Override powered shafts even when Create's rule is the upstream fallback (1.0.3).
         BlueprintBlockCostRules.register(AllBlocks.POWERED_SHAFT.get(), 600, Rule.SHAFT);
         // Give dedicated integrations (and ordinary priority-zero registrations) first refusal.
         BlueprintBlockCostRules.register(Rule.SPECIAL.id(), -100, Costs::matches, Rule.SPECIAL,
@@ -80,15 +80,14 @@ public final class Costs {
     public static void validate(BlockState state, BlockEntity sanitized) {
         if (sanitized == null || !candidate(state)) return;
         Kind kind = KINDS.computeIfAbsent(state, s -> new Kind(sanitized));
-        if (special(state, kind)) requirements(state, sanitized);
+        if (special(state, kind)) checkedRequirement(state, sanitized);
     }
 
-    private static CostQuote requirements(BlockState state, BlockEntity entity) {
+    private static ItemRequirement checkedRequirement(BlockState state, BlockEntity entity) {
         try {
             // Create combines block + BE itself. Do not add a default block or a second NBT fee.
             ItemRequirement full = ItemRequirement.of(state, entity);
             if (full.isInvalid()) throw new IllegalArgumentException("Invalid Create material requirement");
-            var lines = new ArrayList<CostLine>();
             for (ItemRequirement.StackRequirement entry : full.getRequiredItems()) {
                 // Photomancy consumes exact stacks, not tool durability or arbitrary predicates.
                 if (entry.usage != ItemRequirement.ItemUseType.CONSUME || entry.stack.isEmpty()
@@ -96,13 +95,21 @@ public final class Costs {
                         && entry.getClass() != ItemRequirement.StrictNbtStackRequirement.class)) {
                     throw new IllegalArgumentException("Unsupported Create material requirement");
                 }
-                lines.add(new CostLine(Rule.SPECIAL.id(), entry.stack, entry.stack.getHoverName()));
             }
-            return new CostQuote(lines, CostTiming.IMMEDIATE_BLOCK, CostSeverity.NORMAL).compact();
+            return full;
         } catch (RuntimeException e) {
             throw new IllegalArgumentException("Cannot quote Create materials for "
                     + BuiltInRegistries.BLOCK.getKey(state.getBlock()), e);
         }
+    }
+
+    private static CostQuote requirements(BlockState state, BlockEntity entity) {
+        ItemRequirement full = checkedRequirement(state, entity);
+        var lines = new ArrayList<CostLine>();
+        for (ItemRequirement.StackRequirement entry : full.getRequiredItems()) {
+            lines.add(new CostLine(Rule.SPECIAL.id(), entry.stack, entry.stack.getHoverName()));
+        }
+        return new CostQuote(lines, CostTiming.IMMEDIATE_BLOCK, CostSeverity.NORMAL).compact();
     }
 
     private enum Rule implements BlueprintBlockCostRule {

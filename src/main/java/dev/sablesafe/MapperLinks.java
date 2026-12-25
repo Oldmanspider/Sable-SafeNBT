@@ -48,6 +48,7 @@ final class MapperLinks {
                 safe.remove("HasRopeAttached");
                 safe.remove("Strand");
             }
+            case COMPAT + "create.CreateLinkMapper" -> CreateLinkTags.merge(raw, safe);
             // Rope and wire topology is restored through upstream sidecar events.
             default -> { }
         }

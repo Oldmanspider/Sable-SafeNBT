@@ -75,7 +75,12 @@ public final class Guard {
         } catch (RuntimeException ex) {
             String reason = ex.getMessage();
             if (!isRejection(reason)) {
-                LOG.log(System.Logger.Level.WARNING, "Blueprint preflight failed: {0}", ex.getClass().getName());
+                if (SableSafeNBT.diagnosticLogging()) {
+                    LOG.log(System.Logger.Level.WARNING,
+                            "Blueprint preflight failed: " + ex.getClass().getName(), ex);
+                } else {
+                    LOG.log(System.Logger.Level.WARNING, "Blueprint preflight failed: {0}", ex.getClass().getName());
+                }
                 reason = Rules.INVALID;
             }
             p = new Plan(epoch, flags, level.dimension(), null, reason);
