@@ -1,8 +1,7 @@
 param(
     [Parameter(Mandatory)] [string] $Create,
     [Parameter(Mandatory)] [string] $Sable,
-    [Parameter(Mandatory)] [string] $Photomancy101,
-    [string] $Photomancy102
+    [Parameter(Mandatory)] [string] $Photomancy103
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -18,8 +17,7 @@ function Stage([string] $source, [string] $name, [string] $sha1) {
 }
 Stage $Create 'create-1.21.1-6.0.10.jar' '0e97e49837bed766e6f28a4c95b04885d6acc353'
 Stage $Sable 'sable.jar' ''
-Stage $Photomancy101 'sable-photomancy-1.0.1.jar' '4f33a1ce8f4c241afe0963d7c96e2d612cc62ee1'
-if ($Photomancy102) { Stage $Photomancy102 'verification/sable-photomancy-1.0.2.jar' '2b0928857169f7907db4e988aaadb677485634a2' }
+Stage $Photomancy103 'verification/sable-photomancy-1.0.3.jar' '2bd3a749c59bc4f5ad17b2d25adae6588ea09fba'
 foreach ($source in $Create, $Sable) {
     $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $source).Path)
     try {

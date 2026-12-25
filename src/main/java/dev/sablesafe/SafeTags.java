@@ -52,7 +52,7 @@ final class SafeTags implements BlueprintNbtSanitizer {
         try {
             var payload = BlueprintBuildPayloads.resolve(bp, body, block);
             if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY)
-                throw new IllegalArgumentException(Rules.DENIED);
+                throw Rejection.DENIED.error();
             if (!payload.nbtDecision().loadsNbt()) return null;
             CompoundTag tag = payload.effectiveBlockEntityTag();
             // FULL and other mods' fallback replacements must still cross Create's writer.
@@ -107,18 +107,22 @@ final class SafeTags implements BlueprintNbtSanitizer {
         // 1.21.1 returns the backing map's keySet; do not allocate a list for each BE.
         safe.getAllKeys().removeIf(key -> key.startsWith("sable_schematic_api:"));
         if (mapped) {
-            links.merge(blockMapper, ref, input, safe);
-            links.merge(typeMapper, ref, input, safe);
+            if (blockMapper != typeMapper) links.merge(blockMapper, ref, input, safe);
+            if (GaugeLinks.handles(typeMapper, id)) {
+                links.gauges().project(id, input, safe, detached, level.registryAccess());
+            } else {
+                links.merge(typeMapper, ref, input, safe);
+            }
         }
         safe.putString("id", id);
         if (Costs.needsValidation(state, detached)) {
             // Dynamic quotes are state-only; don't grant unpaid BE-specific requirements.
-            if (links == null) throw new IllegalArgumentException(Rules.UNSUPPORTED);
+            if (links == null) throw Rejection.UNSUPPORTED.error();
             BlockEntity clean = factory.newBlockEntity(BlockPos.ZERO, state);
             if (clean == null) throw Guard.invalid();
             clean.loadWithComponents(safe.copy(), level.registryAccess());
-            try { Costs.validate(state, clean); }
-            catch (IllegalArgumentException e) { throw new IllegalArgumentException(Rules.UNSUPPORTED, e); }
+            var requirements = Costs.requirements(state, clean);
+            links.recordCost(requirements, level.registryAccess());
         }
         return safe;
     }

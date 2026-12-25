@@ -3,13 +3,17 @@ plugins {
     id 'net.neoforged.gradle.userdev' version '7.1.38'
 }
 group = 'dev.sablesafe'
-version = '0.1.0'
+version = '0.1.9'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def photo = file('libs/verification/sable-photomancy-1.0.3.jar')
+def upstream = fileTree('libs') { include '*.jar'; exclude 'sable-photomancy-*.jar' } + files(photo)
 dependencies {
     implementation 'net.neoforged:neoforge:21.1.248'
-    compileOnly fileTree('libs') { include '*.jar' }
-    testImplementation fileTree('libs') { include '*.jar' }
+    compileOnly upstream
+    testImplementation upstream
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    // Bundled with the pinned Gradle distribution; never a mod dependency.
+    testImplementation files(new File(gradle.gradleHomeDir, 'lib/objenesis-2.6.jar'))
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 tasks.withType(JavaCompile).configureEach {
@@ -25,13 +29,22 @@ tasks.withType(Test).configureEach {
     testLogging { events 'passed', 'failed'; exceptionFormat = 'full' }
 }
 
-// Separate JVM: Mixin caches target metadata process-wide.
-tasks.register('test102', Test) {
-    systemProperty 'photomancy.premade', 'true'
-    def jar102 = file('libs/verification/sable-photomancy-1.0.2.jar')
+// Mixin caches and Create writer registrations must not cross JVM boundaries.
+def probeClass = 'dev/sablesafe/test/SafeTagsProbe.class'
+def testRuntime = sourceSets.test.runtimeClasspath
+def releaseJar = tasks.named('jar', Jar)
+tasks.named('test', Test) {
+    inputs.file(photo)
+    exclude probeClass
+    outputs.upToDateWhen { false }
+}
+tasks.register('nbtProbe', Test) {
+    inputs.file(photo)
     testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath.filter { !it.name.startsWith('sable-photomancy-') } + files(jar102)
-    doFirst { if (!jar102.isFile()) throw new GradleException("Missing ${jar102.name}") }
+    classpath = files(releaseJar) + (testRuntime - sourceSets.main.output)
+    systemProperty 'probe.photomancy', photo.absolutePath
+    include probeClass
+    outputs.upToDateWhen { false }
 }
 
 tasks.register('sourceBundle', Zip) {
@@ -41,4 +54,10 @@ tasks.register('sourceBundle', Zip) {
     from(projectDir) {
         include 'src/**', 'gradle/wrapper/**', 'gradlew', 'gradlew.bat', 'settings.gradle', 'build.gradle', '.gitignore', 'README.md', 'LICENSE', 'prepare-libs.ps1'
     }
+}
+
+tasks.register('releaseCheck') {
+    group = 'verification'
+    description = 'Test Photomancy 1.0.3 and the packaged mod offline; assemble release archives.'
+    dependsOn 'test', 'nbtProbe', 'jar', 'sourceBundle'
 }

@@ -1,64 +1,76 @@
 package dev.sablesafe;
 
-import com.simibubi.create.AllBlocks;
-import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintPlaceSession;
 import dev.rew1nd.sableschematicapi.api.blueprint.survival.BlueprintNbtPolicyTags;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
-import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint.*;
 import dev.sablesafe.mixin.BlueprintFactory;
-import dev.sablesafe.mixin.ContraptionTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import org.joml.Vector3d;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.Set;
 
 /** Admission belongs to the decoded blueprint, never a global map of players or file hashes. */
 public final class Guard {
     private static final AtomicLong EPOCH = new AtomicLong();
-    private static final System.Logger LOG = System.getLogger("SableSafeNBT");
     private Guard() {}
 
     public interface Cache {
         Plan sableSafe$get();
         void sableSafe$set(Plan plan);
+        String sableSafe$expected();
+        void sableSafe$expect(String fingerprint);
     }
 
-    public record Plan(long epoch, int flags, Object dimension, SableBlueprint ready, String error) {
+    public interface QuoteNotice {
+        String sableSafe$notice();
+    }
+
+    public record Plan(long epoch, int flags, Object dimension, SableBlueprint ready, Rejection error, String notice,
+                       boolean skippedEntities, String fingerprint, Set<Integer> deferred) {
         boolean matches(long current, int enabled, Object key) {
             return epoch == current && flags == enabled && dimension == key;
         }
     }
 
     static void invalidate() { EPOCH.incrementAndGet(); }
-    public static long revision() { return (EPOCH.get() << 2) | SableSafeNBT.flags(); }
-    public static boolean isRejection(String message) { return message != null && Rules.MESSAGES.contains(message); }
+    public static long revision() { return (EPOCH.get() << 3) | SableSafeNBT.flags(); }
+    public static String warning(SableBlueprint bp) {
+        Plan p = ((Cache) bp).sableSafe$get();
+        return p == null || p.epoch() != EPOCH.get() || p.flags() != SableSafeNBT.flags() ? "" : p.notice();
+    }
+    // Only upstream text-only feedback channels need this reverse lookup.
+    public static boolean isRejection(String message) {
+        for (var reason : Rejection.values()) if (reason.text.equals(message)) return true;
+        return false;
+    }
+    public static String rejection(Throwable ex) { return Diagnostics.reason("print", ex, Rejection.INVALID).text; }
+    public static String staleMessage() { return Rejection.STALE.text; }
+    public static boolean linkedPart(BlockState state) { return MechanicalParts.kind(state) != null; }
+    public static boolean deferPart(BlockState state) { return MechanicalParts.auxiliary(state); }
+    public static String fingerprint(SableBlueprint bp) { return current(bp).fingerprint(); }
+    public static boolean skippedEntities(SableBlueprint bp) { return current(bp).skippedEntities(); }
+    public static Set<Integer> deferredBodies(SableBlueprint bp) { return current(bp).deferred(); }
+    private static Plan current(SableBlueprint bp) {
+        Plan p = ((Cache)bp).sableSafe$get();
+        if (p == null || p.ready() != bp || p.epoch() != EPOCH.get() || p.flags() != SableSafeNBT.flags())
+            throw Rejection.STALE.error();
+        return p;
+    }
 
-    public static String check(ServerLevel level, SableBlueprint blueprint, boolean saving) {
-        if (!saving) return plan(level, blueprint).error();
-        try {
-            int flags = SableSafeNBT.flags();
-            BlueprintPlaceSession session = null;
-            for (var body : blueprint.subLevels()) {
-                if (body.entities().isEmpty()) continue;
-                if (session == null) session = classificationSession(level);
-                for (var entry : body.entities()) checkEntity(session, entry.tag(), flags, true, 0);
-            }
-            return null;
-        } catch (RuntimeException e) {
-            return isRejection(e.getMessage()) ? e.getMessage() : Rules.BAD_ENTITY;
-        }
+    public static String check(ServerLevel level, SableBlueprint blueprint) {
+        var error = plan(level, blueprint).error();
+        return error == null ? null : error.text;
     }
 
     public static SableBlueprint prepare(ServerLevel level, SableBlueprint input) {
         Plan p = plan(level, input);
-        if (p.error() != null) throw new IllegalArgumentException(p.error());
+        if (p.error() != null) throw p.error().error();
         return p.ready();
     }
 
@@ -67,125 +79,66 @@ public final class Guard {
         long epoch = EPOCH.get();
         int flags = SableSafeNBT.flags();
         Plan p = owner.sableSafe$get();
-        if (p != null && p.matches(epoch, flags, level.dimension())) return p;
+        if (p != null) {
+            if (p.matches(epoch, flags, level.dimension())) return p;
+            // A projected copy cannot recreate removed records. Never overwrite its identity on failure.
+            if (p.ready() == blueprint) return new Plan(epoch, flags, level.dimension(), null,
+                    Rejection.STALE, "", false, null, Set.of());
+        }
         try {
-            SableBlueprint ready = compile(level, blueprint, flags);
-            p = new Plan(epoch, flags, level.dimension(), ready, null);
+            String expected = owner.sableSafe$expected();
+            FilmBinding.checkMarker(expected);
+            var filter = new BlockFilter(flags);
+            var entities = new EntityFilter(flags, level);
+            SableBlueprint ready = compile(level, blueprint, entities, filter);
+            String fingerprint = filter.fingerprint();
+            FilmBinding.verify(expected, fingerprint);
+            if (epoch != EPOCH.get() || flags != SableSafeNBT.flags()) throw Rejection.STALE.error();
+            p = new Plan(epoch, flags, level.dimension(), ready, null, entities.notice(filter.skipped()),
+                    entities.skipped(), fingerprint, filter.deferredBodies());
             ((Cache) ready).sableSafe$set(p);
         } catch (RuntimeException ex) {
-            String reason = ex.getMessage();
-            if (!isRejection(reason)) {
-                LOG.log(System.Logger.Level.WARNING, "Blueprint preflight failed: {0}", ex.getClass().getName());
-                reason = Rules.INVALID;
-            }
-            p = new Plan(epoch, flags, level.dimension(), null, reason);
+            var reason = Diagnostics.reason("preflight", ex, Rejection.INVALID);
+            p = new Plan(epoch, flags, level.dimension(), null, reason, "", false, null, Set.of());
         }
         owner.sableSafe$set(p);
         return p;
     }
 
-    static boolean prepared(SableBlueprint bp) {
+    public static boolean prepared(SableBlueprint bp) {
         Plan p = ((Cache) bp).sableSafe$get();
         return p != null && p.ready() == bp && p.epoch() == EPOCH.get() && p.flags() == SableSafeNBT.flags();
     }
 
-    private static BlueprintPlaceSession classificationSession(ServerLevel level) {
-        return new BlueprintPlaceSession(level, new Vector3d(), new CompoundTag());
-    }
-
-    private static SableBlueprint compile(ServerLevel level, SableBlueprint bp, int flags) {
-        BlueprintPlaceSession session = null;
-        for (var body : bp.subLevels()) {
-            if (body.entities().isEmpty()) continue;
-            if (session == null) session = classificationSession(level);
-            for (var entity : body.entities()) checkEntity(session, entity.tag(), flags, false, 0);
-        }
-        var bodies = new ArrayList<SubLevelData>(bp.subLevels().size());
-        var links = new MapperLinks();
-        for (var body : bp.subLevels()) {
-            var palette = body.blockPalette();
-            boolean[] seen = new boolean[palette.size()];
-            var tags = new ArrayList<CompoundTag>(body.blockEntities().size());
-            // Most blocks have no BE and their index stays stable. Copy the list only on a change.
-            List<BlockData> blocks = null;
-            for (int blockIndex = 0; blockIndex < body.blocks().size(); blockIndex++) {
-                var block = body.blocks().get(blockIndex);
-                int i = block.paletteId();
-                if (i < 0 || i >= seen.length) throw invalid();
-                if (!seen[i]) {
-                    if (!body.isPaletteAvailable(i)) throw invalid();
-                    checkBlock(palette.get(i));
-                    seen[i] = true;
-                }
-                if (block.hasBlockEntityData()) {
-                    if (block.blockEntityDataId() >= body.blockEntities().size()) throw invalid();
-                    CompoundTag safe = SafeTags.project(level, bp, body, block, links);
-                    int index = safe == null ? BlockData.NO_BLOCK_ENTITY_DATA : tags.size();
-                    if (safe != null) tags.add(safe);
-                    if (index != block.blockEntityDataId()) {
-                        if (blocks == null) blocks = new ArrayList<>(body.blocks());
-                        blocks.set(blockIndex, new BlockData(block.localPos(), i, index));
-                    }
-                }
-            }
-            if (body.blockEntities().isEmpty() && body.entities().isEmpty()) {
-                bodies.add(body);
-                continue;
-            }
-            // SubLevelData owns copies of the tags. Never edit the source, even on rejection.
-            var copy = new SubLevelData(body.id(), body.sourceUuid(), body.relativePose(), body.localBounds(),
-                    body.anchorBounds(), body.blocksOrigin(), palette, body.rawBlockPalette(), body.unavailablePaletteIds(),
-                    blocks == null ? body.blocks() : blocks, tags, body.entities(), body.extraData(), body.name());
-            for (var entity : copy.entities()) sanitizeDynamic(level, entity.tag());
-            bodies.add(copy);
-        }
+    private static SableBlueprint compile(ServerLevel level, SableBlueprint bp, EntityFilter entities, BlockFilter filter) {
+        var links = filter.mapperLinks(bp.subLevels());
+        filter.header(bp);
+        var extra = bp.globalExtraData();
+        var bodies = filter.apply(bp.subLevels(), extra, entities,
+                (body, block) -> SafeTags.project(level, bp, body, block, links),
+                tag -> sanitizeDynamic(level, tag, filter));
         links.verify();
         return BlueprintFactory.create(bp.origin(), bp.rootBounds(), bp.hasCanonicalBounds(), bodies,
-                bp.globalExtraData(), bp.preview());
+                extra, bp.preview());
     }
 
-    private static void checkBlock(BlockState state) {
-        if (!state.isAir() && !AllBlocks.POWERED_SHAFT.has(state) && state.getBlock().asItem() == Items.AIR)
-            throw new IllegalArgumentException(Rules.NO_ITEM);
-        if (state.is(BlueprintNbtPolicyTags.BUILD_DENIED)) throw new IllegalArgumentException(Rules.DENIED);
+    private static final ResourceLocation SHAFT = ResourceLocation.fromNamespaceAndPath("create", "powered_shaft");
+
+    static boolean keepBlock(BlockState state, int flags) {
+        if (state.is(BlueprintNbtPolicyTags.BUILD_DENIED)) throw Rejection.DENIED.error();
+        if (state.isAir() || state.is(Blocks.WATER) || state.is(Blocks.LAVA)
+                || state.getBlock().asItem() != Items.AIR || SHAFT.equals(BuiltInRegistries.BLOCK.getKey(state.getBlock())))
+            return true;
+        if (MechanicalParts.auxiliary(state)) return true; // Ownership is checked per instance by BlockFilter.
+        if ((flags & Rules.SKIP_NO_ITEM) == 0) throw Rejection.NO_ITEM.error();
+        return false;
     }
 
-    private static void checkEntity(BlueprintPlaceSession session, CompoundTag tag, int flags, boolean saving, int depth) {
-        if (depth > 32) throw new IllegalArgumentException(saving ? Rules.BAD_ENTITY : Rules.INVALID);
-        EntityType<?> type = EntityType.byString(tag.getString("id")).orElseThrow(
-                () -> new IllegalArgumentException(saving ? Rules.BAD_ENTITY : Rules.INVALID));
-        boolean dynamic = ContraptionTypes.dynamic(session, type);
-        String rejection = Rules.reject(flags, dynamic, saving);
-        if (rejection != null) throw new IllegalArgumentException(rejection);
-        // Upstream only has a cost operation for top-level, serialized contraptions.
-        if (dynamic && (depth != 0 || !tag.contains("Contraption", Tag.TAG_COMPOUND)))
-            throw new IllegalArgumentException(saving ? Rules.BAD_ENTITY : Rules.INVALID);
-        if (!dynamic && tag.contains("Contraption")) throw new IllegalArgumentException(saving ? Rules.BAD_ENTITY : Rules.INVALID);
-        ListTag passengers = tag.getList("Passengers", Tag.TAG_COMPOUND);
-        for (int i = 0; i < passengers.size(); i++) checkEntity(session, passengers.getCompound(i), flags, saving, depth + 1);
-    }
-
-    private static void sanitizeDynamic(ServerLevel level, CompoundTag entity) {
+    private static void sanitizeDynamic(ServerLevel level, CompoundTag entity, BlockFilter filter) {
         if (!entity.contains("Contraption")) return;
-        CompoundTag data = entity.getCompound("Contraption").getCompound("Blocks");
-        ListTag palette = data.getList("Palette", Tag.TAG_COMPOUND);
-        ListTag list = data.getList("BlockList", Tag.TAG_COMPOUND);
-        if (palette.isEmpty() || list.isEmpty()) throw invalid();
-        var states = new BlockState[palette.size()];
-        var lookup = level.holderLookup(Registries.BLOCK);
-        for (int i = 0; i < list.size(); i++) {
-            CompoundTag block = list.getCompound(i);
-            int id = block.getInt("State");
-            if (!block.contains("State", Tag.TAG_INT) || id < 0 || id >= states.length) throw invalid();
-            if (states[id] == null) {
-                states[id] = NbtUtils.readBlockState(lookup, palette.getCompound(id));
-                checkBlock(states[id]);
-            }
-            if (!block.contains("Data")) continue;
-            CompoundTag safe = SafeTags.dynamic(level, states[id], block.getCompound("Data"));
-            if (safe == null) block.remove("Data"); else block.put("Data", safe);
-        }
+        filter.dynamic(entity.getCompound("Contraption"), level.holderLookup(Registries.BLOCK),
+                (state, data) -> SafeTags.dynamic(level, state, data));
     }
 
-    static IllegalArgumentException invalid() { return new IllegalArgumentException(Rules.INVALID); }
+    static IllegalArgumentException invalid() { return Rejection.INVALID.error(); }
 }
