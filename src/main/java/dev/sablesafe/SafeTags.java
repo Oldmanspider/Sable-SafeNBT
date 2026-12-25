@@ -19,17 +19,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** A scoped adapter: the upstream context doesn't carry a level. Keep the previous fallback alive. */
 final class SafeTags implements BlueprintNbtSanitizer {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("sable_safenbt", "create");
     private static final ThreadLocal<Scope> ACTIVE = new ThreadLocal<>();
-    private static final Map<BlockEntityType<?>, String> TYPE_IDS = new ConcurrentHashMap<>();
     private final BlueprintNbtSanitizer previous;
     private SafeTags(BlueprintNbtSanitizer previous) { this.previous = previous; }
     static void install() {
@@ -57,7 +52,7 @@ final class SafeTags implements BlueprintNbtSanitizer {
         try {
             var payload = BlueprintBuildPayloads.resolve(bp, body, block);
             if (payload.nbtDecision().mode() == BlueprintNbtLoadMode.DENY)
-                throw new IllegalArgumentException(Rules.DENIED);
+                throw Rejection.DENIED.error();
             if (!payload.nbtDecision().loadsNbt()) return null;
             CompoundTag tag = payload.effectiveBlockEntityTag();
             // FULL and other mods' fallback replacements must still cross Create's writer.
@@ -93,7 +88,7 @@ final class SafeTags implements BlueprintNbtSanitizer {
         BlockEntity detached = factory.newBlockEntity(BlockPos.ZERO, state);
         if (detached == null || !detached.getType().isValid(state)) throw Guard.invalid();
         var type = detached.getType();
-        String id = TYPE_IDS.computeIfAbsent(type, t -> BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(t).toString());
+        String id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type).toString();
         if (input.contains("id") && !id.equals(input.getString("id"))) throw Guard.invalid();
         var blockMapper = SableBlueprintMapperRegistry.get(state);
         var typeMapper = SableBlueprintMapperRegistry.get(type);
@@ -112,18 +107,22 @@ final class SafeTags implements BlueprintNbtSanitizer {
         // 1.21.1 returns the backing map's keySet; do not allocate a list for each BE.
         safe.getAllKeys().removeIf(key -> key.startsWith("sable_schematic_api:"));
         if (mapped) {
-            links.merge(blockMapper, ref, input, safe);
-            links.merge(typeMapper, ref, input, safe);
+            if (blockMapper != typeMapper) links.merge(blockMapper, ref, input, safe);
+            if (GaugeLinks.handles(typeMapper, id)) {
+                links.gauges().project(id, input, safe, detached, level.registryAccess());
+            } else {
+                links.merge(typeMapper, ref, input, safe);
+            }
         }
         safe.putString("id", id);
         if (Costs.needsValidation(state, detached)) {
             // Dynamic quotes are state-only; don't grant unpaid BE-specific requirements.
-            if (links == null) throw new IllegalArgumentException(Rules.UNSUPPORTED);
+            if (links == null) throw Rejection.UNSUPPORTED.error();
             BlockEntity clean = factory.newBlockEntity(BlockPos.ZERO, state);
             if (clean == null) throw Guard.invalid();
             clean.loadWithComponents(safe.copy(), level.registryAccess());
-            try { Costs.validate(state, clean); }
-            catch (IllegalArgumentException e) { throw new IllegalArgumentException(Rules.UNSUPPORTED, e); }
+            var requirements = Costs.requirements(state, clean);
+            links.recordCost(requirements, level.registryAccess());
         }
         return safe;
     }

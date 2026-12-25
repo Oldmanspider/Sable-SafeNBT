@@ -5,9 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "BlueprintFactory", "ContraptionTypes", "PlanCache", "PreviousSanitizer",
-    "EntryCamera", "EntryTools", "EntryCommands", "EntryFilmPrinter", "EntryProjector",
-    "EntryPlacer", "EntryPlacementFeedback", "EntryManuscript", "EntryTable", "EntryWorldStore",
-    "Cannon", "Incremental", "EntryPremade"
+    "EntryFilmPrinter", "EntryProjector", "EntryPlacer", "EntryPlacementFeedback",
+    "Cannon", "Incremental", "EntryPremade", "FilmNotice",
+    "Progress", "ProgressLocks", "ProgressRemoval", "DeferredParts", "ProjectorRevision",
+    "FilmFreeze", "FilmRead", "QuoteFeedback"
   ],
   "injectors": { "defaultRequire": 1 }
 }

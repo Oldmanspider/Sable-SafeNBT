@@ -1,12 +1,16 @@
 package dev.sablesafe.test;
 
+import com.llamalad7.mixinextras.MixinExtrasBootstrap;
 import java.io.*;
 import java.net.URL;
 import java.util.*;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.launch.platform.container.*;
+import org.spongepowered.asm.launch.MixinBootstrap;
 import org.spongepowered.asm.mixin.MixinEnvironment;
+import org.spongepowered.asm.mixin.Mixins;
+import org.spongepowered.asm.mixin.transformer.IMixinTransformer;
 import org.spongepowered.asm.mixin.transformer.IMixinTransformerFactory;
 import org.spongepowered.asm.service.*;
 
@@ -55,5 +59,15 @@ public final class OfflineService extends MixinServiceAbstract implements IClass
     public void registerInvalidClass(String name) {}
     public boolean isClassLoaded(String name) { return false; }
     public String getClassRestrictions(String name) { return ""; }
-    IMixinTransformerFactory factory() { return getInternal(IMixinTransformerFactory.class); }
+    static final String CONFIG = "sable_safenbt.mixins.json";
+
+    static IMixinTransformer start() {
+        MixinBootstrap.init();
+        var service = (OfflineService) MixinService.getService();
+        var transformer = service.getInternal(IMixinTransformerFactory.class).createTransformer();
+        MixinEnvironment.getCurrentEnvironment().setSide(MixinEnvironment.Side.SERVER);
+        MixinExtrasBootstrap.init();
+        Mixins.addConfiguration(CONFIG);
+        return transformer;
+    }
 }

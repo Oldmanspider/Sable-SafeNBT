@@ -18,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -31,11 +33,23 @@ public final class Costs {
     private Costs() {}
 
     public static void register() {
-        // Override powered shafts even when Create's rule is the upstream fallback (1.0.3).
+        // Photomancy 1.0.3 uses Create as the fallback. Leave factory gauge billing to it.
         BlueprintBlockCostRules.register(AllBlocks.POWERED_SHAFT.get(), 600, Rule.SHAFT);
+        registerFluids();
+        // No hard dependency on Simulated. Only a preflight-validated pair may reach these rules.
+        for (var part : MechanicalParts.Kind.values()) {
+            if (part.auxiliary) BuiltInRegistries.BLOCK.getOptional(part.id).ifPresent(block ->
+                    BlueprintBlockCostRules.register(block, 600, part == MechanicalParts.Kind.SPRING ? Rule.SPRING : Rule.AUX));
+        }
         // Give dedicated integrations (and ordinary priority-zero registrations) first refusal.
         BlueprintBlockCostRules.register(Rule.SPECIAL.id(), -100, Costs::matches, Rule.SPECIAL,
                 BlueprintBlockCostRuleCacheMode.NONE);
+    }
+
+    static void registerFluids() {
+        // Photomancy caches the rule, not the quote. Check source status on every quote.
+        BlueprintBlockCostRules.register(Blocks.WATER, 600, Rule.FLUID);
+        BlueprintBlockCostRules.register(Blocks.LAVA, 600, Rule.FLUID);
     }
 
     // Only the type/interface is intrinsic to the state. Never cache stacks, NBT or quotes;
@@ -50,6 +64,7 @@ public final class Costs {
 
     private static boolean candidate(BlockState state) {
         if (!(state.getBlock() instanceof EntityBlock)) return false;
+        if (MechanicalParts.auxiliary(state)) return false;
         return switch (BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()) {
             case "minecraft", "create", "copycats" -> false;
             default -> true;
@@ -76,44 +91,33 @@ public final class Costs {
         return candidate(state) && special(state, KINDS.computeIfAbsent(state, s -> new Kind(entity)));
     }
 
-    /** Called during admission, using the same detached, sanitized entity as the NBT guard. */
-    public static void validate(BlockState state, BlockEntity sanitized) {
-        if (sanitized == null || !candidate(state)) return;
-        Kind kind = KINDS.computeIfAbsent(state, s -> new Kind(sanitized));
-        if (special(state, kind)) checkedRequirement(state, sanitized);
-    }
-
-    private static ItemRequirement checkedRequirement(BlockState state, BlockEntity entity) {
+    static CostQuote requirements(BlockState state, BlockEntity entity) {
         try {
-            // Create combines block + BE itself. Do not add a default block or a second NBT fee.
-            ItemRequirement full = ItemRequirement.of(state, entity);
-            if (full.isInvalid()) throw new IllegalArgumentException("Invalid Create material requirement");
-            for (ItemRequirement.StackRequirement entry : full.getRequiredItems()) {
-                // Photomancy consumes exact stacks, not tool durability or arbitrary predicates.
-                if (entry.usage != ItemRequirement.ItemUseType.CONSUME || entry.stack.isEmpty()
-                        || (entry.getClass() != ItemRequirement.StackRequirement.class
-                        && entry.getClass() != ItemRequirement.StrictNbtStackRequirement.class)) {
-                    throw new IllegalArgumentException("Unsupported Create material requirement");
-                }
-            }
-            return full;
+            return convert(ItemRequirement.of(state, entity));
+        } catch (Rejection.Failure e) {
+            throw e;
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("Cannot quote Create materials for "
-                    + BuiltInRegistries.BLOCK.getKey(state.getBlock()), e);
+            Diagnostics.reason("requirement", e, Rejection.UNSUPPORTED);
+            throw Rejection.UNSUPPORTED.error();
         }
     }
 
-    private static CostQuote requirements(BlockState state, BlockEntity entity) {
-        ItemRequirement full = checkedRequirement(state, entity);
+    static CostQuote convert(ItemRequirement full) {
+        // Create combines block + BE itself. Do not add a default block or a second NBT fee.
+        if (full.isInvalid()) throw Rejection.UNSUPPORTED.error();
         var lines = new ArrayList<CostLine>();
         for (ItemRequirement.StackRequirement entry : full.getRequiredItems()) {
+            if (entry.usage != ItemRequirement.ItemUseType.CONSUME || entry.stack.isEmpty()
+                    || (entry.getClass() != ItemRequirement.StackRequirement.class
+                    && entry.getClass() != ItemRequirement.StrictNbtStackRequirement.class))
+                throw Rejection.UNSUPPORTED.error();
             lines.add(new CostLine(Rule.SPECIAL.id(), entry.stack, entry.stack.getHoverName()));
         }
         return new CostQuote(lines, CostTiming.IMMEDIATE_BLOCK, CostSeverity.NORMAL).compact();
     }
 
     private enum Rule implements BlueprintBlockCostRule {
-        SHAFT("powered_shaft"), SPECIAL("create_special_requirement");
+        SHAFT("powered_shaft"), FLUID("fluid"), SPRING("spring_pair"), AUX("owned_part"), SPECIAL("create_special_requirement");
 
         private final ResourceLocation id;
 
@@ -125,11 +129,21 @@ public final class Costs {
 
         @Override
         public CostQuote quotePlacement(BlueprintBuildBlockPayload payload, BlueprintBlockCostContext context) {
+            if (this == SPRING || this == AUX) {
+                if (payload.block() == null || payload.subLevel() == null) throw Rejection.PART.error();
+                return CostQuote.empty(CostTiming.IMMEDIATE_BLOCK);
+            }
             if (this == SHAFT) {
                 ItemStack shaft = AllBlocks.SHAFT.asStack(1);
                 return CostQuote.of(new CostLine(id, shaft, shaft.getHoverName()), CostTiming.IMMEDIATE_BLOCK);
             }
             BlockState state = payload.state();
+            if (this == FLUID) {
+                if (!state.is(Blocks.LAVA) || !state.getFluidState().isSource())
+                    return CostQuote.empty(CostTiming.IMMEDIATE_BLOCK);
+                ItemStack bucket = new ItemStack(Items.LAVA_BUCKET);
+                return CostQuote.of(new CostLine(id, bucket, bucket.getHoverName()), CostTiming.IMMEDIATE_BLOCK);
+            }
             BlockEntity entity = ((EntityBlock) state.getBlock()).newBlockEntity(BlockPos.ZERO, state);
             if (entity == null) throw new IllegalArgumentException("Missing Create material block entity");
             entity.loadWithComponents(payload.effectiveBlockEntityTag(), context.level().registryAccess());
@@ -138,7 +152,22 @@ public final class Costs {
 
         @Override
         public CostQuote quoteNbtLoad(BlueprintBuildBlockPayload payload, BlueprintBlockCostContext context) {
+            if (this == SPRING) {
+                var tag = payload.effectiveBlockEntityTag();
+                if (tag == null) throw Rejection.PART.error();
+                return springQuote(payload.ref(), tag, BuiltInRegistries.ITEM.getOptional(MechanicalParts.Kind.SPRING.id)
+                        .orElseThrow(Rejection.UNSUPPORTED::error));
+            }
             return CostQuote.empty(CostTiming.COMMIT);
         }
+    }
+
+    static CostQuote springQuote(dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef ref,
+                                 net.minecraft.nbt.CompoundTag tag, net.minecraft.world.item.Item item) {
+        if (item == Items.AIR) throw Rejection.UNSUPPORTED.error();
+        if (!MechanicalParts.paysSpring(ref, MechanicalParts.reference(tag, MechanicalParts.GOAL)))
+            return CostQuote.empty(CostTiming.COMMIT);
+        var stack = new ItemStack(item, 1);
+        return CostQuote.of(new CostLine(Rule.SPRING.id(), stack, stack.getHoverName()), CostTiming.COMMIT);
     }
 }

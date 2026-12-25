@@ -3,20 +3,40 @@ package dev.sablesafe;
 import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintBlockRef;
 import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintBlockMapper;
 import dev.rew1nd.sableschematicapi.compat.BlueprintRefTags;
+import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint.SubLevelData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Photomancy 1.0.x has no field introspection. Only pass canonical local references to its mappers. */
 final class MapperLinks {
     private static final String NS = "sable_schematic_api:";
-    private static final String SPRING = NS + "spring_goal_ref", JOINT = NS + "universal_joint_link_ref";
-    private static final String HAS_BODY = NS + "spring_goal_has_sub_level", DISCONNECT = NS + "swivel_bearing_disconnect";
+    private static final String SPRING = MechanicalParts.GOAL, JOINT = NS + "universal_joint_link_ref";
+    private static final String HAS_BODY = NS + "spring_goal_has_sub_level", DISCONNECT = MechanicalParts.DISCONNECT;
     private static final String COMPAT = "dev.rew1nd.sableschematicapi.compat.";
     private record Link(String key, BlueprintBlockRef target) {}
     private final Map<BlueprintBlockRef, Link> links = new HashMap<>();
+    private final PlanDigest digest;
+    private final List<SubLevelData> bodies;
+    private final int flags;
+    private GaugeLinks gauges;
+    MapperLinks() { this(null, List.of(), 0); }
+    MapperLinks(PlanDigest digest, List<SubLevelData> bodies, int flags) {
+        this.digest = digest; this.bodies = bodies; this.flags = flags;
+    }
+
+    GaugeLinks gauges() {
+        if (gauges == null) gauges = new GaugeLinks(bodies, flags);
+        return gauges;
+    }
+
+    void recordCost(dev.rew1nd.sableschematicapi.api.blueprint.survival.CostQuote quote,
+                    net.minecraft.core.HolderLookup.Provider registries) {
+        if (digest != null) digest.cost(quote, registries);
+    }
 
     void merge(SableBlueprintBlockMapper mapper, BlueprintBlockRef source, CompoundTag raw, CompoundTag safe) {
         if (mapper == null) return;
@@ -48,9 +68,9 @@ final class MapperLinks {
                 safe.remove("HasRopeAttached");
                 safe.remove("Strand");
             }
-            case COMPAT + "create.CreateLinkMapper" -> CreateLinkTags.merge(raw, safe);
             // Rope and wire topology is restored through upstream sidecar events.
-            default -> { }
+            case COMPAT + "drivebywire.DriveByWireBackupBlockMapper", COMPAT + "aviate.EndpointMapper" -> { }
+            default -> Diagnostics.unknownMapper(implementation);
         }
     }
 
@@ -60,13 +80,12 @@ final class MapperLinks {
 
     private boolean link(String key, BlueprintBlockRef source, CompoundTag raw, CompoundTag safe) {
         if (!raw.contains(key)) return false;
-        var target = BlueprintRefTags.read(raw, key).orElseThrow(Guard::invalid);
-        var canonical = BlueprintRefTags.write(target);
-        if (!canonical.equals(raw.get(key)) || source.equals(target)) throw Guard.invalid();
+        var target = MechanicalParts.reference(raw, key);
+        if (source.equals(target)) throw Guard.invalid();
         var link = new Link(key, target);
         var previous = links.putIfAbsent(source, link);
         if (previous != null && !previous.equals(link)) throw Guard.invalid();
-        safe.put(key, canonical);
+        safe.put(key, BlueprintRefTags.write(target));
         return true;
     }
 
