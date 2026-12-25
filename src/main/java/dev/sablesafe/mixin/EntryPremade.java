@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintDecodeResult;
 import dev.rew1nd.sableschematicapi.survival.premade.PremadeFilmPlacement;
 import dev.sablesafe.Guard;
+import dev.sablesafe.Messages;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,11 +21,11 @@ abstract class EntryPremade {
             @Local(argsOnly = true) ServerPlayer player, @Local SableBlueprintDecodeResult decoded) {
         String error = Guard.check(player.serverLevel(), decoded.blueprint());
         if (error == null) {
-            String warning = Guard.warning(decoded.blueprint());
+            String warning = Guard.notice(decoded.blueprint()).render(player.getLanguage());
             if (!warning.isEmpty()) player.displayClientMessage(Component.literal(warning), false);
             return;
         }
-        player.displayClientMessage(Component.literal(error), true);
+        player.displayClientMessage(Component.literal(Messages.rejection(error, player)), true);
         cir.setReturnValue(false);
     }
 }

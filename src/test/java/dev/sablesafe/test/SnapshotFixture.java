@@ -100,7 +100,9 @@ public final class SnapshotFixture {
         assertEquals(glue, retained.getLast().tag());
         assertEquals(extra,ready.globalExtraData());
         assertTrue(Guard.skippedEntities(ready));
-        assertEquals("已自动跳过 1 个无物品形式的方块、1 个动态结构、4 个其他实体",Guard.warning(ready));
+        assertEquals("Automatically skipped: 1 block with no item form, 1 contraption, 4 other entities", Guard.warning(ready));
+        assertEquals("已自动跳过 1 个无物品形式的方块、1 个动态结构、4 个其他实体", Guard.notice(ready).render("zh_cn"));
+        assertEquals(Guard.warning(ready), Guard.notice(ready).render("fr_fr"));
         assertNotEquals(Guard.fingerprint(Guard.prepare(level,base)), Guard.fingerprint(ready));
         // The real film compiler must pass the filtered blueprint to its operation parsers too.
         var calls = new java.util.concurrent.atomic.AtomicInteger();
@@ -141,7 +143,7 @@ public final class SnapshotFixture {
             var decoded = readFilm(damaged);
             assertEquals(10, BlueprintSummary.of(decoded).blocks());
             assertNotNull(((Guard.Cache)decoded).sableSafe$expected());
-            assertEquals("禁止打印：蓝图数据无效或不支持",Guard.check(level,decoded));
+            assertEquals("Cannot print: invalid or unsupported blueprint data.", Guard.check(level,decoded));
             assertThrows(IllegalArgumentException.class, () -> Guard.prepare(level, decoded));
             assertFalse(Guard.prepared(decoded));
         }
@@ -161,6 +163,7 @@ public final class SnapshotFixture {
         assertEquals(Boolean.FALSE, memory.config().get(dynamicKey));
         String warning = memory.config().getComment(dynamicKey);
         assertTrue(warning.contains("刷物风险") && warning.contains("服主自行承担"));
+        assertTrue(warning.contains("Item duplication") && warning.contains("your own risk"));
         memory.config().set(dynamicKey, true);
         config.correct(memory.config());
         assertEquals(Boolean.TRUE, memory.config().get(dynamicKey));
@@ -183,7 +186,7 @@ public final class SnapshotFixture {
         memory.config().set("blocks.noItemBlockAction", "DENY"); config.acceptConfig(memory);
         assertFalse(Guard.prepared(ready));
         assertEquals(Guard.staleMessage(), assertThrows(IllegalArgumentException.class, () -> Guard.prepare(level, ready)).getMessage());
-        assertEquals("禁止打印：蓝图包含没有物品形式的方块", Guard.check(level, original));
+        assertEquals("Cannot print: the blueprint contains a block with no item form.", Guard.check(level, original));
         memory.config().set("blocks.noItemBlockAction", "SKIP"); config.acceptConfig(memory);
         var updated = Guard.prepare(level, original);
         var invalidate = Guard.class.getDeclaredMethod("invalidate"); invalidate.setAccessible(true); invalidate.invoke(null);

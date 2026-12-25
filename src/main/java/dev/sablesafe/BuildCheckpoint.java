@@ -14,9 +14,9 @@ import java.util.function.Predicate;
 /** Bound to one upstream progress object, not to the file name, player or cannon. */
 public final class BuildCheckpoint {
     private static final String KEY = "sable_safenbt:build_plan";
-    public static final String CHANGED = "打印计划已变化或缺少校验记录，请重置建造进度";
-    public static final String LINKED = "关联机械部件不能单独跳过，请补齐材料";
-    public static final String UNREADABLE = "无法读取蓝图，已停止打印";
+    public static final String CHANGED = Messages.english("build.changed");
+    public static final String LINKED = Messages.english("build.linked");
+    public static final String UNREADABLE = Messages.english("build.unreadable");
     public static final CostQuote DENIED = new CostQuote(List.of(), CostTiming.INFORMATIONAL, CostSeverity.DENY);
 
     public interface Owner { BuildCheckpoint sableSafe$checkpoint(); }

@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.gradle.userdev' version '7.1.38'
 }
 group = 'dev.sablesafe'
-version = '0.1.9'
+version = '0.1.10'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 def photo = file('libs/verification/sable-photomancy-1.0.3.jar')
 def upstream = fileTree('libs') { include '*.jar'; exclude 'sable-photomancy-*.jar' } + files(photo)

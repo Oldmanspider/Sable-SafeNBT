@@ -11,7 +11,6 @@ import net.minecraft.world.entity.EntityType;
 import org.joml.Vector3d;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.StringJoiner;
 import java.util.function.Predicate;
 
 /** Per print plan. Never install a replacement for a third-party entity mapper. */
@@ -126,12 +125,7 @@ final class EntityFilter {
 
     boolean skipped() { return structures != 0 || others != 0; }
 
-    String notice(int blocks) {
-        if (blocks == 0 && !skipped()) return "";
-        var text = new StringJoiner("、", "已自动跳过 ", "");
-        if (blocks > 0) text.add(blocks + " 个无物品形式的方块");
-        if (structures > 0) text.add(structures + " 个动态结构");
-        if (others > 0) text.add(others + " 个其他实体");
-        return text.toString();
+    Messages.Notice notice(int blocks) {
+        return blocks == 0 && !skipped() ? Messages.Notice.NONE : new Messages.Notice(blocks, structures, others);
     }
 }

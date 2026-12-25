@@ -82,9 +82,9 @@ class BlockFilterTest {
     }
 
     @Test void strictModeAndAllSkippedAreRejected() {
-        assertEquals(Rules.NO_ITEM, assertThrows(IllegalArgumentException.class,
+        assertEquals(Rejection.NO_ITEM.text, assertThrows(IllegalArgumentException.class,
                 () -> apply(new BlockFilter(0), new CompoundTag(), body(1,0,1))).getMessage());
-        assertEquals(Rules.EMPTY, assertThrows(IllegalArgumentException.class,
+        assertEquals(Rejection.EMPTY.text, assertThrows(IllegalArgumentException.class,
                 () -> apply(new BlockFilter(Rules.SKIP_NO_ITEM), new CompoundTag(), body(3,1,1))).getMessage());
     }
 
@@ -100,9 +100,9 @@ class BlockFilterTest {
         var ropes = new ListTag(); ropes.add(rope);
         var group = new CompoundTag(); group.put("ropes", ropes);
         extra.put("sable_schematic_api:simulated/rope_strand", group);
-        assertEquals(Rules.LINKED, assertThrows(IllegalArgumentException.class,
+        assertEquals(Rejection.LINKED.text, assertThrows(IllegalArgumentException.class,
                 () -> apply(new BlockFilter(Rules.SKIP_NO_ITEM), extra, child, parent)).getMessage());
-        assertEquals(Rules.LINKED, assertThrows(IllegalArgumentException.class,
+        assertEquals(Rejection.LINKED.text, assertThrows(IllegalArgumentException.class,
                 () -> apply(new BlockFilter(Rules.SKIP_NO_ITEM), extra, body(2,1,0))).getMessage());
     }
 
@@ -115,7 +115,7 @@ class BlockFilterTest {
         custom.put(BlueprintNbtPolicyTags.BUILD_DENIED, List.of(Blocks.END_PORTAL.builtInRegistryHolder()));
         try {
             registry.bindTags(custom);
-            assertEquals(Rules.DENIED, assertThrows(IllegalArgumentException.class,
+            assertEquals(Rejection.DENIED.text, assertThrows(IllegalArgumentException.class,
                     () -> apply(new BlockFilter(Rules.SKIP_NO_ITEM), new CompoundTag(), body(1,0,1))).getMessage());
         } finally { registry.bindTags(old); }
     }
@@ -156,7 +156,7 @@ class BlockFilterTest {
         assertEquals(3, list.size());
         for (int i=0;i<3;i++) assertEquals(BlockPos.asLong(2*i+1,0,0), list.getCompound(i).getLong("Pos"));
         assertDoesNotThrow(() -> filter.dynamic(linked, BuiltInRegistries.BLOCK.asLookup(), (s,t) -> fail()));
-        assertEquals(Rules.LINKED, assertThrows(IllegalArgumentException.class,
+        assertEquals(Rejection.LINKED.text, assertThrows(IllegalArgumentException.class,
                 () -> filter.dynamic(multiblock, BuiltInRegistries.BLOCK.asLookup(), (s,t) -> fail())).getMessage());
     }
 

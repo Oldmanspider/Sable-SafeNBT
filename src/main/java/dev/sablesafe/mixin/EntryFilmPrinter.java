@@ -10,6 +10,7 @@ import dev.rew1nd.sableschematicapi.survival.manuscript.BlueprintManuscriptState
 import dev.rew1nd.sableschematicapi.survival.filmprinter.FilmPrinterBlockEntity;
 import dev.sablesafe.FilmBinding;
 import dev.sablesafe.Guard;
+import dev.sablesafe.Messages;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,16 +23,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = FilmPrinterBlockEntity.class, remap = false)
 abstract class EntryFilmPrinter implements Guard.QuoteNotice {
     @Unique private long sableSafe$revision = -1;
-    @Unique private String sableSafe$warning = "";
+    @Unique private Messages.Notice sableSafe$warning = Messages.Notice.NONE;
     @Unique private String sableSafe$source;
     @Unique private String sableSafe$fingerprint;
     @Shadow protected abstract void invalidateQuote();
 
-    public String sableSafe$notice() { return sableSafe$warning; }
+    public Messages.Notice sableSafe$notice() { return sableSafe$warning; }
 
     @Inject(method = {"invalidateQuote", "finishRejectedQuote"}, at = @At("HEAD"), require = 2)
     private void sableSafe$clear(CallbackInfo ci) {
-        sableSafe$warning = "";
+        sableSafe$warning = Messages.Notice.NONE;
         sableSafe$source = null;
         sableSafe$fingerprint = null;
     }
@@ -52,7 +53,7 @@ abstract class EntryFilmPrinter implements Guard.QuoteNotice {
     private SableBlueprint sableSafe$quote(SableBlueprint blueprint, ServerLevel level,
             @Local(index = 4) String sourceHash) {
         var ready = Guard.prepare(level, blueprint);
-        sableSafe$warning = Guard.warning(ready);
+        sableSafe$warning = Guard.notice(ready);
         sableSafe$source = sourceHash;
         sableSafe$fingerprint = Guard.fingerprint(ready);
         return ready;

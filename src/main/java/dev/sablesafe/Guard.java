@@ -28,10 +28,10 @@ public final class Guard {
     }
 
     public interface QuoteNotice {
-        String sableSafe$notice();
+        Messages.Notice sableSafe$notice();
     }
 
-    public record Plan(long epoch, int flags, Object dimension, SableBlueprint ready, Rejection error, String notice,
+    public record Plan(long epoch, int flags, Object dimension, SableBlueprint ready, Rejection error, Messages.Notice notice,
                        boolean skippedEntities, String fingerprint, Set<Integer> deferred) {
         boolean matches(long current, int enabled, Object key) {
             return epoch == current && flags == enabled && dimension == key;
@@ -40,10 +40,11 @@ public final class Guard {
 
     static void invalidate() { EPOCH.incrementAndGet(); }
     public static long revision() { return (EPOCH.get() << 3) | SableSafeNBT.flags(); }
-    public static String warning(SableBlueprint bp) {
+    public static Messages.Notice notice(SableBlueprint bp) {
         Plan p = ((Cache) bp).sableSafe$get();
-        return p == null || p.epoch() != EPOCH.get() || p.flags() != SableSafeNBT.flags() ? "" : p.notice();
+        return p == null || p.epoch() != EPOCH.get() || p.flags() != SableSafeNBT.flags() ? Messages.Notice.NONE : p.notice();
     }
+    public static String warning(SableBlueprint bp) { return notice(bp).render(null); }
     // Only upstream text-only feedback channels need this reverse lookup.
     public static boolean isRejection(String message) {
         for (var reason : Rejection.values()) if (reason.text.equals(message)) return true;
@@ -83,7 +84,7 @@ public final class Guard {
             if (p.matches(epoch, flags, level.dimension())) return p;
             // A projected copy cannot recreate removed records. Never overwrite its identity on failure.
             if (p.ready() == blueprint) return new Plan(epoch, flags, level.dimension(), null,
-                    Rejection.STALE, "", false, null, Set.of());
+                    Rejection.STALE, Messages.Notice.NONE, false, null, Set.of());
         }
         try {
             String expected = owner.sableSafe$expected();
@@ -99,7 +100,7 @@ public final class Guard {
             ((Cache) ready).sableSafe$set(p);
         } catch (RuntimeException ex) {
             var reason = Diagnostics.reason("preflight", ex, Rejection.INVALID);
-            p = new Plan(epoch, flags, level.dimension(), null, reason, "", false, null, Set.of());
+            p = new Plan(epoch, flags, level.dimension(), null, reason, Messages.Notice.NONE, false, null, Set.of());
         }
         owner.sableSafe$set(p);
         return p;

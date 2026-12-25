@@ -106,7 +106,7 @@ public final class GaugeFixture {
             policy.put(BlueprintNbtPolicyTags.NO_NBT_LOAD,List.of(gauge.builtInRegistryHolder())); blocks.bindTags(policy);
             assertTrue(Guard.prepare(level,blueprint(gauge,nbt)).subLevels().getFirst().blockEntities().isEmpty());
             policy.put(BlueprintNbtPolicyTags.BUILD_DENIED,List.of(gauge.builtInRegistryHolder())); blocks.bindTags(policy);
-            assertEquals(Rules.DENIED,Guard.check(level,blueprint(gauge,nbt)));
+            assertEquals(Rejection.DENIED.text,Guard.check(level,blueprint(gauge,nbt)));
         } finally { blocks.bindTags(old); }
     }
 

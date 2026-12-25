@@ -7,6 +7,7 @@ import dev.rew1nd.sableschematicapi.api.blueprint.BlueprintPlaceSession;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprintPlacer;
 import dev.sablesafe.Guard;
+import dev.sablesafe.Messages;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,12 +29,12 @@ abstract class EntryPlacer {
             target = "Ldev/rew1nd/sableschematicapi/api/blueprint/BlueprintPlaceSession;diagnosticReport()Ldev/rew1nd/sableschematicapi/api/blueprint/BlueprintDiagnosticReport;"))
     private static void sableSafe$report(CallbackInfoReturnable<SableBlueprintPlacer.Result> cir,
             @Local(argsOnly = true) SableBlueprint blueprint, @Local BlueprintPlaceSession session) {
-        String warning = Guard.warning(blueprint);
+        String warning = Guard.notice(blueprint).render(Messages.toolLanguage());
         if (!warning.isEmpty()) {
             boolean skippedEntities = Guard.skippedEntities(blueprint);
             session.diagnostics().warn(skippedEntities ? BlueprintDiagnosticStage.PLACE_ENTITIES : BlueprintDiagnosticStage.PLACE_BLOCK_STATES,
                     skippedEntities ? BlueprintDiagnosticCategory.ENTITY_SKIPPED : BlueprintDiagnosticCategory.SKIPPED_BLOCK,
-                    null, null, null, "sable_safenbt", warning, warning, null);
+                    null, null, null, "sable_safenbt", warning, Guard.warning(blueprint), null);
         }
     }
 }
