@@ -3,6 +3,7 @@ package dev.sablesafe;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint.BlockData;
 import dev.rew1nd.sableschematicapi.blueprint.SableBlueprint.SubLevelData;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.objects.Object2IntLinkedOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.*;
@@ -18,6 +19,7 @@ final class BlockFilter {
     private static final byte KEEP = 1, SKIP = 2;
     private final int flags;
     private int skipped;
+    private Object2IntLinkedOpenHashMap<Block> skippedTypes;
     private final Map<Integer, LongOpenHashSet> removed = new HashMap<>();
     private final Set<Integer> emptyIds = new HashSet<>();
     private final Set<UUID> emptyUuids = new HashSet<>();
@@ -26,6 +28,24 @@ final class BlockFilter {
 
     BlockFilter(int flags) { this.flags = flags; digest = new PlanDigest(); }
     int skipped() { return skipped; }
+
+    // Count during the existing pass. Even after reaching the limit, keep counting listed types.
+    private void skip(BlockState state) {
+        skipped++;
+        if (skippedTypes == null) skippedTypes = new Object2IntLinkedOpenHashMap<>(Messages.Notice.LIMIT);
+        Block block = state.getBlock();
+        if (skippedTypes.size() < Messages.Notice.LIMIT || skippedTypes.containsKey(block)) skippedTypes.addTo(block, 1);
+    }
+
+    List<Messages.SkippedBlock> details() {
+        if (skippedTypes == null) return List.of();
+        var details = new ArrayList<Messages.SkippedBlock>(skippedTypes.size());
+        for (var entry : skippedTypes.object2IntEntrySet()) {
+            details.add(new Messages.SkippedBlock(entry.getKey(), entry.getIntValue()));
+        }
+        return details;
+    }
+
     void header(dev.rew1nd.sableschematicapi.blueprint.SableBlueprint bp) { digest.header(bp); }
     MapperLinks mapperLinks(List<SubLevelData> bodies) { return new MapperLinks(digest, bodies, flags); }
     String fingerprint() { return digest.finish(); }
@@ -74,7 +94,7 @@ final class BlockFilter {
                     if (edits == null) edits = prefix(source, pos);
                     if (dropped == null) dropped = removed.computeIfAbsent(body.id(), k -> new LongOpenHashSet());
                     dropped.add(block.localPos().asLong());
-                    skipped++;
+                    skip(palette.get(id));
                     continue;
                 }
                 var kind = kinds[id];
@@ -219,7 +239,7 @@ final class BlockFilter {
             if (denied[id]) {
                 if (dropped == null) dropped = new LongOpenHashSet();
                 dropped.add(block.getLong("Pos"));
-                skipped++;
+                skip(states[id]);
                 continue;
             }
             if (!printable && !states[id].isAir()) printable = true;
