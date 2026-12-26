@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+[[mods]]
+modId="sable_safenbt"
+version="0.1.12"
+displayName="Sable SafeNBT"
+description='''Server-side blueprint admission and Create SafeNBT integration for Sable Photomancy.'''
+[[mixins]]
+config="sable_safenbt.mixins.json"
+[[dependencies.sable_safenbt]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1]"
+side="BOTH"
+[[dependencies.sable_safenbt]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.228,21.2)"
+side="BOTH"
+[[dependencies.sable_safenbt]]
+modId="create"
+type="required"
+versionRange="[6.0.10,6.0.11)"
+ordering="AFTER"
+side="BOTH"
+[[dependencies.sable_safenbt]]
+modId="sable_schematic_api"
+type="required"
+versionRange="[1.0.3]"
+ordering="AFTER"
+side="BOTH"

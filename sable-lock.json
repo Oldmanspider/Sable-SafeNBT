@@ -1,0 +1,74 @@
+{
+  "2.0.0": {
+    "sha256": "0eff61c2f6eda6386f63fb14bc38e930687c0f30e36d10fd360f2bec5f02f687",
+    "versionId": "NGuyFOeE",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.0.jar": "f29ee1787e3d1627ae6d2a2c65d20bdf5a6c6752cdc171088810641801e6bee3",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.1.4.jar": "9c2899086a96339245b5abde82879011753871f25443df9581881f29596a7180"
+    }
+  },
+  "2.0.1": {
+    "sha256": "f0513d490dc099a7271b5e29b5040a1ff556219dee1007df3fe29355fd7ff68d",
+    "versionId": "znvYZcVX",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.1.jar": "3147f42cc6b276e38c0c512a2f1b79bc2277e4dbc0c63333301b027f8594098f",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.1.4.jar": "9c2899086a96339245b5abde82879011753871f25443df9581881f29596a7180"
+    }
+  },
+  "2.0.2": {
+    "sha256": "adb4bd51e5602188d3383ff99ac1f2bbf02cc95532788744b90620563ca04a25",
+    "versionId": "6PfAtJN1",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.2-dev.jar": "6a013f83ed4961bd0dbd83762fbe2282a7315c45eabfdff6f0d2508ab013870e",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.1.4.jar": "9c2899086a96339245b5abde82879011753871f25443df9581881f29596a7180"
+    }
+  },
+  "2.0.3": {
+    "sha256": "da6c3b66238586603d1dcaa2afb012d36815fbce0a2d5938fbb2936701d42279",
+    "versionId": "1L6XJqnY",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.3.jar": "aabd5ed08349821989cd1806122918cbec3c9dfafe4584e0ab012fa015b7749d",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.1.4.jar": "9c2899086a96339245b5abde82879011753871f25443df9581881f29596a7180"
+    }
+  },
+  "2.0.4": {
+    "sha256": "06f34fe28749de185b318b8ed2e046e8a5ffad20c20bdf433a06e0267af6870b",
+    "versionId": "bMSNCogw",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.4.jar": "18fcadc5108b319c604acdf1aa0265b36bf46ec3c489779a55c909f806ea52ff",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.3.2.jar": "774b83887d882dc47cd4d29d140cef0c8677747a6fe7799649f490926a4e0265"
+    }
+  },
+  "2.0.5": {
+    "sha256": "c8710f85bc780bbf523e6726ceaaf76dd0b8c61479db497b382c6bb34317e7ab",
+    "versionId": "U678xqle",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.5.jar": "f7a89044a47bf0b766b460c8784e5f81b255f6806177d8d357a8c3c01362961b",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.3.2.jar": "774b83887d882dc47cd4d29d140cef0c8677747a6fe7799649f490926a4e0265"
+    }
+  },
+  "2.0.6": {
+    "sha256": "9c199157843bf953a47dff625fc5bb41c01a90538d35ad18e6996bbcb8a617c2",
+    "versionId": "fg9dTRz9",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.6.jar": "0f0ec5f9a0cdbff937fb36542eb568988f27e6eb7f848cb4df35ad202ced53a7",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.3.2.jar": "774b83887d882dc47cd4d29d140cef0c8677747a6fe7799649f490926a4e0265"
+    }
+  },
+  "2.0.7": {
+    "sha256": "ab8727c58c190263d93c7b2b1f0e2fb0a541a1905ad3b3e999a5c254ee2b7716",
+    "versionId": "vmXpTRHT",
+    "nested": {
+      "dev.ryanhcode.sable.sable-sable_rapier-1.21.1-2.0.7.jar": "9c7e9c0672cf40264e64907bb4d6e83023b2c17405d70b296a0d81a159ea3ef7",
+      "sable-companion-common-1.21.1-1.6.0.jar": "873633e35046e3761b277ff8a1ecad0d55d9a3014fa81a0b084c9aecba1f3bed",
+      "veil-neoforge-1.21.1-4.6.0.jar": "c0a3ee1ac776a8fa1a2cde78722964265fd7bc51bb2d166d46b09765f9c9211d"
+    }
+  }
+}

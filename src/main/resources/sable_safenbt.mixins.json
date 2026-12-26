@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8.7",
+  "package": "dev.sablesafe.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BlueprintFactory", "ContraptionTypes", "PlanCache", "PreviousSanitizer",
+    "EntryFilmPrinter", "EntryProjector", "EntryPlacer", "EntryPlacementFeedback",
+    "Cannon", "Incremental", "EntryPremade", "FilmNotice",
+    "Progress", "ProgressLocks", "ProgressRemoval", "DeferredParts", "ProjectorRevision",
+    "FilmFreeze", "FilmRead", "QuoteFeedback"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
