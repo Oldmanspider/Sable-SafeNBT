@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="MIT"
 [[mods]]
 modId="sable_safenbt"
-version="0.1.10"
+version="0.1.12"
 displayName="Sable SafeNBT"
 description='''Server-side blueprint admission and Create SafeNBT integration for Sable Photomancy.'''
 [[mixins]]
